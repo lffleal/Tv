@@ -1,0 +1,123 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+    # Xutos: a merge to main that raises versionName publishes v<versionName> by itself.
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Which release this run is. A tag push publishes that tag; a push to main publishes
+      # v<versionName> unless that tag already exists (then the whole run is skipped).
+      - name: Decide version
+        id: ver
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "tag=candidate-${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+            echo "publish=false" >> "$GITHUB_OUTPUT"; echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "publish=true" >> "$GITHUB_OUTPUT"; echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
+          TAG="v${VERSION}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "${TAG} already released — nothing to do."
+            echo "publish=false" >> "$GITHUB_OUTPUT"; echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"; echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up JDK 17
+        if: steps.ver.outputs.skip != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        if: steps.ver.outputs.skip != 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests
+        if: steps.ver.outputs.skip != 'true'
+        run: bash ./gradlew test
+
+      # Only runs if a keystore has been added to repository secrets. Without one the
+      # release build falls back to the debug key, which still produces an installable
+      # APK — see docs/RELEASING.md.
+      # The secrets context is not usable directly in an `if:`, so it is lifted into env first.
+      # TV Livre: a release must always carry the same signature, or it will not install over the
+      # previous version. No key in Secrets means no release, rather than a release that breaks.
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        if: steps.ver.outputs.skip != 'true'
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Falta a chave de assinatura nos Secrets do repositório (KEYSTORE_BASE64)."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+
+      - name: Assemble release APK
+        if: steps.ver.outputs.skip != 'true'
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: bash ./gradlew assembleRelease
+
+      # A stable asset name matters: the install page and the /apk short link both look for
+      # a file ending in .apk, and a predictable name keeps direct links working.
+      - name: Name the artifact
+        if: steps.ver.outputs.skip != 'true'
+        id: artifact
+        run: |
+          TAG="${{ steps.ver.outputs.tag }}"
+          SOURCE=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          if [ -z "$SOURCE" ]; then
+            echo "::error::No APK was produced by assembleRelease"
+            exit 1
+          fi
+          mkdir -p dist
+          cp "$SOURCE" "dist/TVLivre-${TAG}.apk"
+          cp "$SOURCE" "dist/TVLivre.apk"
+          echo "path=dist/TVLivre-${TAG}.apk" >> "$GITHUB_OUTPUT"
+          echo "signed=$([ -n "$KEYSTORE_PATH" ] && echo yes || echo debug-key)" >> "$GITHUB_OUTPUT"
+
+      - name: Release notes from CHANGELOG
+        if: steps.ver.outputs.publish == 'true'
+        run: |
+          VERSION="${{ steps.ver.outputs.tag }}"; VERSION="${VERSION#v}"
+          awk -v v="$VERSION" '$0 ~ ("^## " v "([^0-9]|$)"){f=1;next} /^## /{f=0} f{print}' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then echo "See the changelog for what is new in this release." > release-notes.md; fi
+          {
+            echo ""
+            echo "---"
+            echo "Built by GitHub Actions from the tagged commit — the workflow is public, so anyone can verify this APK against the source."
+          } >> release-notes.md
+
+      - name: Publish release
+        if: steps.ver.outputs.publish == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          files: dist/*.apk
+          generate_release_notes: false
+          body_path: release-notes.md

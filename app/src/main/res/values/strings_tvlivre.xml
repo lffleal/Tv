@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings added in TV Livre. Portuguese in values-pt; other locales fall back to English. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="tvlivre_fav_added">★ %1$s added to favourites</string>
+    <string name="tvlivre_fav_removed">%1$s removed from favourites</string>
+    <string name="tvlivre_catchup">Catch up</string>
+    <string name="tvlivre_catchup_title">Catch up · %1$s</string>
+    <string name="tvlivre_catchup_empty">Nothing from the last days is available to replay on this channel.</string>
+    <string name="tvlivre_close">Close</string>
+    <string name="tvlivre_fav_replaced">Favourite moved: %1$s → %2$s</string>
+    <string name="tvlivre_fav_lost">%1$s is gone from the list and was removed from favourites</string>
+</resources>

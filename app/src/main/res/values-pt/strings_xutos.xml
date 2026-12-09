@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="xutos_content_library_subtitle">Gravações e transferências.</string>
+    <string name="xutos_select">Selecionar</string>
+    <string name="xutos_selected_count">%1$d selecionados</string>
+    <string name="xutos_select_all">Todos</string>
+    <string name="xutos_hide_selected">Ocultar</string>
+    <string name="xutos_show_selected">Mostrar</string>
+    <string name="xutos_cancel_selection">Cancelar</string>
+    <string name="xutos_select_hint">Carregue em Selecionar e depois em OK em cada canal para o escolher.</string>
+    <string name="xutos_hide_channel">Ocultar canal</string>
+</resources>

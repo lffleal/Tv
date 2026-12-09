@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tvlivre_fav_added">★ %1$s adicionado aos favoritos</string>
+    <string name="tvlivre_fav_removed">%1$s removido dos favoritos</string>
+    <string name="tvlivre_catchup">Para trás</string>
+    <string name="tvlivre_catchup_title">Para trás · %1$s</string>
+    <string name="tvlivre_catchup_empty">Este canal não tem programas dos últimos dias para rever.</string>
+    <string name="tvlivre_close">Fechar</string>
+    <string name="tvlivre_fav_replaced">Favorito passado: %1$s → %2$s</string>
+    <string name="tvlivre_fav_lost">%1$s deixou de existir e saiu dos favoritos</string>
+</resources>

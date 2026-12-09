@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings added in the TV Livre fork. Translated to Portuguese; other locales fall back to English. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="xutos_content_library_subtitle">Recordings and downloads.</string>
+    <string name="xutos_select">Select</string>
+    <string name="xutos_selected_count">%1$d selected</string>
+    <string name="xutos_select_all">All</string>
+    <string name="xutos_hide_selected">Hide</string>
+    <string name="xutos_show_selected">Show</string>
+    <string name="xutos_cancel_selection">Cancel</string>
+    <string name="xutos_select_hint">Press Select, then OK on each channel to pick it.</string>
+    <string name="xutos_hide_channel">Hide channel</string>
+</resources>

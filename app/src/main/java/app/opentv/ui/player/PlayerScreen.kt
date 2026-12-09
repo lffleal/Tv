@@ -1,0 +1,1330 @@
+/*
+ * This file is part of OpenTV.
+ * Copyright (C) 2026 The OpenTV Contributors
+ * Licensed under the GNU General Public License v3.0 or later.
+ */
+package app.opentv.ui.player
+
+import android.view.ViewGroup
+import android.view.WindowManager
+import androidx.activity.compose.BackHandler
+import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
+import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import app.opentv.R
+import app.opentv.core.ServiceLocator
+import app.opentv.core.SleepTimer
+import app.opentv.core.findActivity
+import app.opentv.core.requestIgnoreBatteryOptimizations
+import app.opentv.data.model.Channel
+import app.opentv.data.model.Programme
+import app.opentv.data.model.shownName
+import app.opentv.diagnostics.StreamHealthRecorder
+import app.opentv.diagnostics.StreamSuggestion
+import app.opentv.player.PlaybackQueue
+import app.opentv.player.PlayerController
+import app.opentv.ui.RecordingBackgroundDialog
+import app.opentv.ui.RecordingBackgroundPrompt
+import coil.compose.AsyncImage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+/**
+ * Full-screen live playback.
+ *
+ * The video fills the screen with no chrome. A single control bar slides up from the bottom and
+ * holds everything — transport (play/pause, rewind, forward), and pickers for subtitles, audio,
+ * quality and aspect ratio. It hides after a few seconds and any remote button brings it back.
+ * Nothing is ever left permanently painted over the picture.
+ *
+ * Subtitles and audio come from the actual tracks in the stream ([PlayerController.tracks]) and
+ * are selected explicitly — that is the fix for "captions on but nothing shows", which happens
+ * when the renderer is merely enabled and left to guess a language.
+ */
+@OptIn(UnstableApi::class)
+@Composable
+fun PlayerScreen(
+    channelId: Long?,
+    onBack: () -> Unit,
+    onPlayCatchup: (mediaKey: String, url: String, title: String, ua: String) -> Unit = { _, _, _, _ -> },
+) {
+    // Full-screen video on a phone is watched sideways; rotation is handed back on the way out.
+    app.opentv.ui.LandscapeOnPhones()
+
+    val context = LocalContext.current
+    val view = LocalView.current
+    val graph = remember { ServiceLocator.get(context) }
+    val settings = remember { graph.settings }
+    val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
+    val subtitlesDefault by settings.subtitlesEnabled.collectAsState()
+    // Watches what this player does and keeps the record the diagnostics are built from.
+    val recorder = remember {
+        StreamHealthRecorder(context.applicationContext, scope, onSessionFinished = graph.diagnostics::record)
+    }
+    val controller = remember {
+        PlayerController(
+            context, scope, graph.streamingHttpClient,
+            subtitlesEnabled = settings.subtitlesEnabled.value,
+            // Opt-in shallow DVR so the transport's pause/rewind actually holds on a live stream.
+            dvr = settings.livePauseEnabled.value,
+            diagnostics = recorder,
+        )
+    }
+    // TV Livre: never play in the background. Leaving the app (Home, another app, screen off)
+    // stops the stream; coming back re-tunes the same channel at the live edge.
+    val playerLifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(playerLifecycle) {
+        var stoppedInBackground = false
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> {
+                    controller.player.pause()
+                    stoppedInBackground = true
+                }
+                androidx.lifecycle.Lifecycle.Event.ON_START -> if (stoppedInBackground) {
+                    stoppedInBackground = false
+                    controller.retry()
+                }
+                else -> Unit
+            }
+        }
+        playerLifecycle.lifecycle.addObserver(observer)
+        onDispose { playerLifecycle.lifecycle.removeObserver(observer) }
+    }
+    val liveStats by recorder.live.collectAsState()
+    val statsOverlay by settings.statsOverlayEnabled.collectAsState()
+    val autoSwitch by settings.autoSwitchOnBuffering.collectAsState()
+    val state by controller.state.collectAsState()
+    val tracks by controller.tracks.collectAsState()
+    // What's recording right now, so the Record button can show as armed for this channel.
+    val activeRecordings by graph.recordingRepository.observeActive().collectAsState(initial = emptyList())
+
+    // Hold the screen awake while the player is on screen. A view-level keepScreenOn flag isn't
+    // reliable on every TV box, so we set the window flag on the Activity directly — that's what
+    // actually stops the system screensaver from firing mid-programme. keepScreenOn stays on too,
+    // as a belt-and-braces backstop.
+    DisposableEffect(Unit) {
+        val window = context.findActivity()?.window
+        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        view.keepScreenOn = true
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            view.keepScreenOn = false
+            controller.release()
+            scope.cancel()
+        }
+    }
+
+    var variants by remember { mutableStateOf<List<Channel>>(emptyList()) }
+    var currentId by remember { mutableStateOf<Long?>(null) }
+    // The row of the browsing list that is playing. Differs from [currentId] once the viewer (or
+    // the buffering rescue) has moved to another copy of the channel, which has its own id and no
+    // row of its own — channel up/down must still step from the row they were on.
+    var queueId by remember { mutableStateOf<Long?>(null) }
+    // A better copy of the struggling channel, on offer until taken, dismissed or timed out.
+    var suggestion by remember { mutableStateOf<StreamSuggestion?>(null) }
+    // Set briefly after the app changed copy by itself, so the change is explained.
+    var switchedTo by remember { mutableStateOf<String?>(null) }
+    // The copy the app moved away from by itself, for as long as OK can still take the viewer back.
+    var switchedFrom by remember { mutableStateOf<Channel?>(null) }
+    // Each channel gets one offer per visit to the player: a suggestion that keeps coming back
+    // after being ignored is nagging, and an automatic switch that can repeat is a loop.
+    val offered = remember { HashSet<Long>() }
+    // The channel we were on before this one — powers the "Last channel" recall in the list.
+    var previousId by remember { mutableStateOf<Long?>(null) }
+    // Digits typed on the remote accumulate here, then jump to that channel number after a beat.
+    var numberEntry by remember { mutableStateOf("") }
+    var paused by remember { mutableStateOf(false) }
+    var resizeMode by remember { mutableIntStateOf(settings.playerResizeMode.value) }
+
+    var controlsVisible by remember { mutableStateOf(true) }
+
+    // TV Livre: favourite straight from the player, without leaving the channel.
+    var favNow by remember { mutableStateOf(false) }
+    var favNotice by remember { mutableStateOf<String?>(null) }
+    // TV Livre: "Para trás" — this channel's past programmes that can be replayed.
+    var catchupVisible by remember { mutableStateOf(false) }
+    var catchupChannel by remember { mutableStateOf<Channel?>(null) }
+
+    // ---- Channel banner ----------------------------------------------------------------
+    // The channel the banner is describing, and the guide data for it. [bannerChannelId] is set
+    // synchronously on every switch so the banner is on screen before anything touches the
+    // network; the programme fields fill in a moment later.
+    var bannerChannelId by remember { mutableStateOf<Long?>(null) }
+    var bannerItem by remember { mutableStateOf<PlaybackQueue.Item?>(null) }
+    var bannerNow by remember { mutableStateOf<Programme?>(null) }
+    var bannerNext by remember { mutableStateOf<Programme?>(null) }
+    var bannerVisible by remember { mutableStateOf(false) }
+    var infoExpanded by remember { mutableStateOf(false) }
+    var bannerInteraction by remember { mutableIntStateOf(0) }
+    // Drives the now/next progress bar. Ticked only while the banner is up.
+    var clockMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var panel by remember { mutableStateOf(Panel.NONE) }
+    var channelListVisible by remember { mutableStateOf(false) }
+    var interaction by remember { mutableIntStateOf(0) }
+    // Offered once per session the first time the user records here while OpenTV isn't exempt from
+    // battery optimisation, so the capture survives the screen sleeping. Never blocks recording.
+    var showBackgroundPrompt by remember { mutableStateOf(false) }
+
+    // Picture-in-picture. While the player is on it is "eligible" to shrink to a floating window
+    // (pressing Home does it, handled in MainActivity); [inPip] drives hiding all the chrome.
+    val inPip by app.opentv.core.PipState.inPip.collectAsState()
+    val pipSupported = remember {
+        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+            context.packageManager.hasSystemFeature(
+                android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE,
+            )
+    }
+    DisposableEffect(Unit) {
+        app.opentv.core.PipState.eligible = true
+        onDispose {
+            app.opentv.core.PipState.eligible = false
+            app.opentv.core.PipState.isPlaying = false
+        }
+    }
+    LaunchedEffect(paused) { app.opentv.core.PipState.isPlaying = !paused }
+    val barFocus = remember { FocusRequester() }
+    val panelFocus = remember { FocusRequester() }
+    val rootFocus = remember { FocusRequester() }
+    val listFocus = remember { FocusRequester() }
+
+    // The channel list you were browsing, for channel up/down and the in-player list. Snapshotted
+    // on entry so it doesn't shift under you mid-session.
+    val queue = remember { PlaybackQueue.items }
+
+    fun reveal() {
+        controlsVisible = true
+        // One thing at the bottom of the screen at a time. The control bar already names the
+        // channel, so a banner behind it would just be the same text twice.
+        bannerVisible = false
+        infoExpanded = false
+        interaction++
+    }
+
+    /**
+     * Flashes the channel banner for [id], optionally straight into its expanded form.
+     *
+     * Called with the *target* channel on a zap, before the tune is even requested — that is what
+     * makes the banner instant and lets the user keep zapping without waiting for pictures.
+     */
+    fun showBanner(id: Long?, expand: Boolean = false) {
+        if (id == null) return
+        // Clear stale programme text when the channel actually changes, so the banner never shows
+        // the previous channel's programme against the new channel's name.
+        if (bannerChannelId != id) {
+            bannerNow = null
+            bannerNext = null
+        }
+        bannerChannelId = id
+        bannerVisible = true
+        if (expand) infoExpanded = true
+        controlsVisible = false
+        panel = Panel.NONE
+        clockMillis = System.currentTimeMillis()
+        bannerInteraction++
+    }
+
+    fun tuneTo(channel: Channel, debounce: Boolean = false) {
+        currentId = channel.id
+        paused = false
+        settings.lastChannelId = channel.id
+        scope.launch {
+            val source = graph.sourceRepository.byId(channel.sourceId)
+            // Xtream/M3U carry a ready URL; a Stalker channel's URL is minted here from its cmd.
+            val url = graph.catalogRepository.resolvePlaybackUrl(channel, source)
+            controller.play(
+                PlayerController.Request(
+                    url = url,
+                    title = channel.shownName,
+                    userAgent = source?.userAgent ?: "OpenTV/0.1 (Android)",
+                    isLive = true,
+                    channelId = channel.id,
+                    sourceId = channel.sourceId,
+                    groupKey = channel.groupKey,
+                ),
+                debounce = debounce,
+            )
+        }
+    }
+
+    fun playChannelId(id: Long, debounce: Boolean = false) {
+        // Remember where we came from so "Last channel" can bounce straight back. Quality switches
+        // go through tuneTo directly, so they never count as a channel change here.
+        (queueId ?: currentId)?.let { if (it != id) previousId = it }
+        queueId = id
+        scope.launch {
+            val channel = graph.catalogRepository.channel(id) ?: return@launch
+            // The copy that has been measured to play best, when optimising has anything to say.
+            val pick = graph.diagnostics.preferredCopy(channel)
+            val list = graph.catalogRepository.variants(pick)
+            variants = if (list.none { it.id == pick.id }) list + pick else list
+            tuneTo(pick, debounce)
+        }
+    }
+
+    fun zapBy(delta: Int) {
+        if (queue.isEmpty()) return
+        val anchor = queueId ?: currentId
+        val cur = queue.indexOfFirst { it.id == anchor }.let { if (it < 0) 0 else it }
+        val next = (cur + delta).coerceIn(0, queue.size - 1)
+        if (next == cur) return
+        // Banner first and synchronously — it paints on this frame, from the in-memory queue.
+        showBanner(queue[next].id)
+        // Debounced tune: hold channel-up through ten channels and only the one you settle on is
+        // actually opened. Without this, fast zapping starts (and abandons) a stream per channel,
+        // which is what makes surfing feel like wading on a cheap box.
+        playChannelId(queue[next].id, debounce = true)
+    }
+
+    /** Moves to another copy of the channel that is on, keeping the viewer's place in the list. */
+    fun switchCopy(target: StreamSuggestion) {
+        suggestion = null
+        switchedFrom = null
+        // Said out loud whether the viewer or the app chose it, so a changed picture is no mystery.
+        switchedTo = listOf(target.channel.name, target.sourceName).filter { it.isNotBlank() }.joinToString(" · ")
+        // The quality picker only lists one copy per quality; make sure the one now playing is in it.
+        if (variants.none { it.id == target.channel.id }) variants = variants + target.channel
+        tuneTo(target.channel)
+    }
+
+    /** Undoes a switch the app made by itself: back to the copy the viewer was on. */
+    fun undoSwitch() {
+        val back = switchedFrom ?: return
+        switchedFrom = null
+        switchedTo = null
+        tuneTo(back)
+    }
+
+    fun toggleRecord() {
+        val active = activeRecordings.firstOrNull { it.channelId == currentId }
+        if (active != null) {
+            graph.recordingEngine.stop(active.id)
+        } else {
+            val channel = variants.firstOrNull { it.id == currentId } ?: return
+            scope.launch { graph.recordingEngine.startChannel(channel) }
+            if (RecordingBackgroundPrompt.shouldShow(context)) {
+                RecordingBackgroundPrompt.markShown()
+                showBackgroundPrompt = true
+            }
+        }
+        interaction++
+    }
+
+    fun toggleFavouriteHere() {
+        val id = queueId ?: currentId ?: return
+        scope.launch {
+            val channel = graph.catalogRepository.channel(id) ?: return@launch
+            val target = !channel.favourite
+            // Every quality copy follows, the same as favouriting from the channel grid.
+            val copies = graph.catalogRepository.variants(channel).map { it.id } + channel.id
+            copies.distinct().forEach { graph.catalogRepository.setChannelFavourite(it, target) }
+            favNow = target
+            favNotice = context.getString(
+                if (target) R.string.tvlivre_fav_added else R.string.tvlivre_fav_removed,
+                channel.shownName,
+            )
+        }
+        interaction++
+    }
+
+    LaunchedEffect(queueId) {
+        val id = queueId ?: return@LaunchedEffect
+        val channel = graph.catalogRepository.channel(id)
+        favNow = channel?.favourite == true
+        catchupChannel = channel?.takeIf { it.tvArchive }
+    }
+    LaunchedEffect(favNotice) {
+        if (favNotice == null) return@LaunchedEffect
+        delay(2_500L)
+        favNotice = null
+    }
+
+    LaunchedEffect(channelId) {
+        val id = channelId ?: return@LaunchedEffect
+        val channel = graph.catalogRepository.channel(id) ?: return@LaunchedEffect
+        val pick = graph.diagnostics.preferredCopy(channel)
+        val list = graph.catalogRepository.variants(pick)
+        variants = if (list.none { it.id == pick.id }) list + pick else list
+        queueId = id
+        showBanner(id)
+        tuneTo(pick)
+    }
+
+    // The buffering rescue. When the stream on screen keeps stalling, look for another copy of the
+    // same channel with a better record on this device and offer it — or take it, if the viewer
+    // has asked for that in settings.
+    val struggling = liveStats?.let { it.struggling && it.channelId == currentId } == true
+    LaunchedEffect(struggling, currentId) {
+        val id = currentId ?: return@LaunchedEffect
+        // Keyed on the place in the channel list, not the copy: after a switch the new copy must
+        // not earn a fresh offer, or two bad copies would bounce the viewer back and forth.
+        if (!struggling || paused || !offered.add(queueId ?: id)) return@LaunchedEffect
+        val channel = graph.catalogRepository.channel(id) ?: return@LaunchedEffect
+        val best = graph.diagnostics.bestAlternative(channel) ?: return@LaunchedEffect
+        if (currentId != id) return@LaunchedEffect
+        if (autoSwitch) {
+            // The copy being moved to has had its one chance too, so two bad copies cannot
+            // bounce the viewer back and forth.
+            offered.add(best.channel.id)
+            switchCopy(best)
+            switchedFrom = channel
+        } else {
+            suggestion = best
+            // Clear the bottom of the screen so OK means "switch" and nothing else.
+            if (panel == Panel.NONE && !channelListVisible) controlsVisible = false
+        }
+    }
+    LaunchedEffect(suggestion) {
+        if (suggestion == null) return@LaunchedEffect
+        delay(SUGGESTION_TIMEOUT_MILLIS)
+        suggestion = null
+    }
+    LaunchedEffect(switchedTo) {
+        if (switchedTo == null) return@LaunchedEffect
+        delay(SWITCHED_NOTICE_MILLIS)
+        switchedTo = null
+        switchedFrom = null
+    }
+    // An offer belongs to the channel it was made for.
+    LaunchedEffect(queueId, currentId) { suggestion = null }
+    // Going back only makes sense while still on the channel the switch happened on.
+    LaunchedEffect(queueId) { switchedFrom = null }
+
+    // Sleep timer: when the armed deadline passes, stop and leave the player. Re-arming from
+    // settings restarts this effect with the new deadline.
+    val sleepDeadline by SleepTimer.deadline.collectAsState()
+    LaunchedEffect(sleepDeadline) {
+        val d = sleepDeadline ?: return@LaunchedEffect
+        val wait = d - System.currentTimeMillis()
+        if (wait > 0) delay(wait)
+        SleepTimer.clear()
+        controller.stop()
+        onBack()
+    }
+
+    // Apply the saved captions default once the stream's tracks arrive. Only auto-selects when
+    // nothing is chosen yet, so it never overrides a track the user picked by hand.
+    LaunchedEffect(tracks) {
+        val hasText = tracks.groups.any { it.type == C.TRACK_TYPE_TEXT }
+        val textChosen = tracks.groups.any { g ->
+            g.type == C.TRACK_TYPE_TEXT && (0 until g.length).any { g.isTrackSelected(it) }
+        }
+        if (subtitlesDefault && hasText && !textChosen) controller.setSubtitlesEnabled(true)
+    }
+
+    // Resolve the banner's channel row and its guide data. The queue is checked first because
+    // it is already in memory, so the compact row needs no I/O at all; the database is only
+    // consulted for a channel that isn't in the list being browsed.
+    LaunchedEffect(bannerChannelId) {
+        val id = bannerChannelId ?: return@LaunchedEffect
+        val fromQueue = queue.firstOrNull { it.id == id }
+        if (fromQueue != null) bannerItem = fromQueue
+        val channel = graph.catalogRepository.channel(id) ?: return@LaunchedEffect
+        if (fromQueue == null) {
+            bannerItem = PlaybackQueue.Item(channel.id, channel.shownName, channel.logoUrl, channel.number)
+        }
+        // Every variant's candidates, in trust order — same resolution the guide grid uses, so
+        // the player and the guide never disagree about what's on.
+        val epgIds = graph.catalogRepository.variants(channel).flatMap { it.epgCandidates }.distinct()
+        val nowMillis = System.currentTimeMillis()
+        val (live, upNext) = graph.epgRepository.nowNext(epgIds, nowMillis)
+        bannerNow = live
+        bannerNext = upNext
+        // TV Livre: no guide for this channel (or the guide hasn't downloaded yet)? Ask the panel
+        // for just this channel's now/next — a tiny request, so it arrives while the banner is up.
+        if (live == null) {
+            val source = graph.sourceRepository.byId(channel.sourceId)
+            if (source != null && source.kind == app.opentv.data.model.SourceKind.XTREAM) {
+                val listing = graph.xtreamApi.shortEpg(source, channel.streamId)
+                if (bannerChannelId != id) return@LaunchedEffect
+                val current = listing.firstOrNull { nowMillis in it.startUtcMillis until it.endUtcMillis }
+                val following = listing.firstOrNull { it.startUtcMillis >= (current?.endUtcMillis ?: nowMillis) }
+                if (current != null) bannerNow = current.toProgramme()
+                if (bannerNext == null && following != null) bannerNext = following.toProgramme()
+            }
+        }
+    }
+
+    // Banner auto-hide. Expanded gets longer, because reading a synopsis takes longer than
+    // reading a channel name.
+    LaunchedEffect(bannerVisible, bannerInteraction, infoExpanded) {
+        if (!bannerVisible) return@LaunchedEffect
+        delay(if (infoExpanded) INFO_TIMEOUT_MILLIS else BANNER_TIMEOUT_MILLIS)
+        bannerVisible = false
+        infoExpanded = false
+    }
+
+    // Tick while the banner is up so the progress bar creeps forward instead of freezing at
+    // whatever it was when the banner appeared.
+    LaunchedEffect(bannerVisible) {
+        while (bannerVisible) {
+            delay(CLOCK_TICK_MILLIS)
+            clockMillis = System.currentTimeMillis()
+        }
+    }
+
+    // Auto-hide the bar after a few seconds — but never while paused or with a picker open.
+    LaunchedEffect(controlsVisible, interaction, state, paused, panel) {
+        if (controlsVisible && !paused && panel == Panel.NONE &&
+            state is PlayerController.State.Playing
+        ) {
+            delay(CONTROLS_TIMEOUT_MILLIS)
+            controlsVisible = false
+        }
+    }
+
+    // Focus: a picker's first row when one is open, otherwise the bar, otherwise the full-screen
+    // catcher (so the next remote press brings the bar back).
+    LaunchedEffect(controlsVisible, panel) {
+        if (controlsVisible) {
+            delay(40)
+            runCatching { if (panel != Panel.NONE) panelFocus.requestFocus() else barFocus.requestFocus() }
+        } else {
+            runCatching { rootFocus.requestFocus() }
+        }
+    }
+
+    // Back steps back out one layer at a time — channel list, then picker, then the control bar —
+    // and only leaves the player once nothing is on screen. From immersive it's a single press out,
+    // so it never traps you, but it also no longer throws you all the way to the guide just because
+    // you wanted to dismiss the bar.
+    BackHandler {
+        when {
+            catchupVisible -> catchupVisible = false
+            channelListVisible -> channelListVisible = false
+            panel != Panel.NONE -> panel = Panel.NONE
+            infoExpanded -> infoExpanded = false
+            bannerVisible -> bannerVisible = false
+            controlsVisible -> controlsVisible = false
+            suggestion != null -> suggestion = null
+            else -> {
+                controller.stop()
+                onBack()
+            }
+        }
+    }
+
+    // Number entry: once digits stop coming, jump to that channel number in the browsing list.
+    LaunchedEffect(numberEntry) {
+        if (numberEntry.isEmpty()) return@LaunchedEffect
+        delay(NUMBER_ENTRY_TIMEOUT_MILLIS)
+        val num = numberEntry.toIntOrNull()
+        numberEntry = ""
+        val target = num?.let { n -> queue.firstOrNull { it.number == n } }
+        if (target != null) {
+            showBanner(target.id)
+            playChannelId(target.id)
+        }
+    }
+
+    // Focus the channel list when it opens; hand focus back to the video catcher when it closes.
+    LaunchedEffect(channelListVisible) {
+        if (channelListVisible) {
+            delay(40)
+            runCatching { listFocus.requestFocus() }
+        } else if (!controlsVisible) {
+            runCatching { rootFocus.requestFocus() }
+        }
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val digit = keyToDigit(event.key)
+                when {
+                    // Never swallow Back/Escape — they must reach the back handler.
+                    event.key == Key.Back || event.key == Key.Escape -> false
+                    // Typing a channel number jumps to it, TiviMate-style.
+                    digit != null -> {
+                        numberEntry = (numberEntry + digit).take(4)
+                        reveal(); interaction++; true
+                    }
+                    // Info shows the banner, and a second press expands it to the full synopsis.
+                    // Menu is accepted as an alias because plenty of remotes — Fire TV's included —
+                    // have no Info key at all; those users also get the Info button on the bar.
+                    event.key == Key.Info || event.key == Key.Menu -> {
+                        if (bannerVisible) {
+                            infoExpanded = !infoExpanded
+                            bannerInteraction++
+                        } else {
+                            showBanner(currentId, expand = true)
+                        }
+                        true
+                    }
+                    // TV Livre: the yellow key (or Bookmark) adds/removes the channel from favourites.
+                    event.key == Key.ProgramYellow || event.key == Key.Bookmark -> { toggleFavouriteHere(); true }
+                    // A picker or the channel list owns the whole d-pad while it's up.
+                    catchupVisible || channelListVisible || panel != Panel.NONE -> {
+                        interaction++
+                        false
+                    }
+                    // Channel up/down works whether or not the bar is showing — this remote has no
+                    // CH+/CH- keys, so up/down IS the channel changer. Each zap flashes the compact
+                    // channel banner, then it auto-hides.
+                    event.key == Key.DirectionUp || event.key == Key.ChannelUp -> { zapBy(-1); true }
+                    event.key == Key.DirectionDown || event.key == Key.ChannelDown -> { zapBy(1); true }
+                    // With the bar up, left/right drive its buttons; let them through.
+                    controlsVisible -> {
+                        interaction++
+                        false
+                    }
+                    // A better copy is on offer and nothing else is on screen: OK takes it.
+                    suggestion != null && isSelectKey(event.key) -> { suggestion?.let(::switchCopy); true }
+                    // The app has just changed copy by itself: OK goes back to the old one.
+                    switchedFrom != null && switchedTo != null && isSelectKey(event.key) -> { undoSwitch(); true }
+                    // Immersive: left opens the channel list, right the quality picker.
+                    event.key == Key.DirectionLeft -> { if (queue.isNotEmpty()) channelListVisible = true; true }
+                    event.key == Key.DirectionRight -> {
+                        if (variants.size > 1) { reveal(); panel = Panel.QUALITY }; true
+                    }
+                    else -> { reveal(); true }
+                }
+            }
+            .focusRequester(rootFocus)
+            .focusable()
+            .pointerInput(Unit) {
+                detectTapGestures { if (controlsVisible) controlsVisible = false else reveal() }
+            },
+    ) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    player = controller.player
+                    useController = false
+                    subtitleView?.setUserDefaultStyle()
+                    subtitleView?.setUserDefaultTextSize()
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
+                }
+            },
+            update = { it.resizeMode = resizeMode },
+        )
+
+        // The channel number as you type it, top-right, until it resolves.
+        if (numberEntry.isNotEmpty() && !inPip) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(32.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.Black.copy(alpha = 0.82f))
+                    .padding(horizontal = 28.dp, vertical = 16.dp),
+            ) {
+                Text(numberEntry, color = Color.White, style = MaterialTheme.typography.displaySmall)
+            }
+        }
+
+        // Stream health, top-left, for as long as the viewer has it switched on.
+        val stats = liveStats
+        if (statsOverlay && stats != null && !inPip && !channelListVisible) {
+            StreamStatsOverlay(stats, Modifier.align(Alignment.TopStart).padding(24.dp))
+        }
+
+        // The buffering rescue: an offer while the screen is otherwise clear, or a note that the
+        // switch was made.
+        val offer = suggestion
+        val switched = switchedTo
+        if (!inPip && !channelListVisible) {
+            when {
+                switched != null ->
+                    StreamSwitchedCard(
+                        switched,
+                        canUndo = switchedFrom != null,
+                        onUndo = ::undoSwitch,
+                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 28.dp),
+                    )
+                offer != null && !controlsVisible ->
+                    StreamSuggestionCard(
+                        offer,
+                        onAccept = { switchCopy(offer) },
+                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 28.dp),
+                    )
+            }
+        }
+
+        when (val current = state) {
+            is PlayerController.State.Buffering -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator()
+                        Spacer(Modifier.height(16.dp))
+                        Text(current.title, color = Color.White)
+                    }
+                }
+            }
+
+            is PlayerController.State.Error -> {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.85f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(48.dp),
+                    ) {
+                        Text(current.title, style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            current.message,
+                            color = Color.White.copy(alpha = 0.85f),
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(24.dp))
+                        Button(onClick = { controller.retry() }) { Text(stringResource(R.string.common_try_again)) }
+                    }
+                }
+            }
+
+            else -> Unit
+        }
+
+        val channelTitle = when (val s = state) {
+            is PlayerController.State.Buffering -> s.title
+            is PlayerController.State.Playing -> s.title
+            is PlayerController.State.Error -> s.title
+            else -> ""
+        }
+
+        AnimatedVisibility(
+            visible = controlsVisible && !inPip,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.9f))))
+                    // Keep the controls clear of the phone/tablet system nav bar (and the side nav
+                    // bar / display cutout in landscape). Zero on a TV, so the 10-foot layout is
+                    // unchanged; the gradient above stays full-bleed to the screen edge.
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                    )
+                    .padding(horizontal = 28.dp, vertical = 20.dp),
+            ) {
+                // The open picker sits above the transport row.
+                if (panel != Panel.NONE) {
+                    OptionPanel(
+                        panel = panel,
+                        controller = controller,
+                        settings = settings,
+                        tracks = tracks,
+                        variants = variants,
+                        currentId = currentId,
+                        resizeMode = resizeMode,
+                        onResize = { resizeMode = it; settings.setPlayerResizeMode(it) },
+                        onTune = { tuneTo(it) },
+                        firstFocus = panelFocus,
+                        onDone = { panel = Panel.NONE; interaction++ },
+                    )
+                    Spacer(Modifier.height(16.dp))
+                }
+
+                if (channelTitle.isNotEmpty()) {
+                    Text(
+                        channelTitle,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
+
+                // Scrolls sideways when the buttons outnumber the screen (phones, large fonts);
+                // focus moving along the row brings each one into view.
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (controller.isSeekable) {
+                        BarChip(Icons.Filled.FastRewind, stringResource(R.string.player_rewind), false) {
+                            controller.seekBackward(); interaction++
+                        }
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    BarChip(
+                        icon = if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                        label = if (paused) stringResource(R.string.common_play) else stringResource(R.string.player_pause),
+                        selected = false,
+                        focusRequester = barFocus,
+                    ) {
+                        paused = !paused
+                        controller.player.playWhenReady = !paused
+                        interaction++
+                    }
+                    if (controller.isSeekable) {
+                        Spacer(Modifier.width(10.dp))
+                        BarChip(Icons.Filled.FastForward, stringResource(R.string.player_forward), false) {
+                            controller.seekForward(); interaction++
+                        }
+                    }
+
+                    Spacer(Modifier.width(20.dp))
+                    BarChip(Icons.Filled.Info, stringResource(R.string.player_info), false) {
+                        showBanner(currentId, expand = true)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    BarChip(
+                        if (favNow) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                        stringResource(if (favNow) R.string.common_remove_favourite else R.string.common_favourite),
+                        favNow,
+                    ) { toggleFavouriteHere() }
+                    if (catchupChannel != null) {
+                        Spacer(Modifier.width(10.dp))
+                        BarChip(Icons.Filled.History, stringResource(R.string.tvlivre_catchup), false) {
+                            controlsVisible = false
+                            catchupVisible = true
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    BarChip(Icons.Filled.Subtitles, stringResource(R.string.player_subtitles), panel == Panel.SUBTITLES) {
+                        panel = if (panel == Panel.SUBTITLES) Panel.NONE else Panel.SUBTITLES; interaction++
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    BarChip(Icons.Filled.Audiotrack, stringResource(R.string.player_audio), panel == Panel.AUDIO) {
+                        panel = if (panel == Panel.AUDIO) Panel.NONE else Panel.AUDIO; interaction++
+                    }
+                    if (variants.size > 1) {
+                        Spacer(Modifier.width(10.dp))
+                        BarChip(Icons.Filled.HighQuality, stringResource(R.string.player_quality), panel == Panel.QUALITY) {
+                            panel = if (panel == Panel.QUALITY) Panel.NONE else Panel.QUALITY; interaction++
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    BarChip(Icons.Filled.AspectRatio, stringResource(R.string.player_aspect), panel == Panel.ASPECT) {
+                        panel = if (panel == Panel.ASPECT) Panel.NONE else Panel.ASPECT; interaction++
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    BarChip(
+                        icon = Icons.Filled.Speed,
+                        label = stringResource(R.string.player_stats),
+                        selected = statsOverlay,
+                        iconTint = liveStats?.let { gradeColor(it.grade) },
+                    ) {
+                        settings.setStatsOverlayEnabled(!statsOverlay); interaction++
+                    }
+                    // TV Livre: no Record button — recording is not part of this app.
+                    if (pipSupported) {
+                        Spacer(Modifier.width(10.dp))
+                        BarChip(Icons.Filled.PictureInPictureAlt, stringResource(R.string.player_pop_out), false) {
+                            (context.findActivity() as? app.opentv.MainActivity)?.enterPipNow()
+                            interaction++
+                        }
+                    }
+                }
+            }
+        }
+
+        // The channel banner. Mutually exclusive with the control bar: both live at the bottom,
+        // and the bar already carries the channel name.
+        val bannerRow = bannerItem
+        AnimatedVisibility(
+            visible = bannerVisible && !controlsVisible && !inPip && bannerRow != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            if (bannerRow != null) {
+                InfoBanner(
+                    item = bannerRow,
+                    now = bannerNow,
+                    next = bannerNext,
+                    expanded = infoExpanded,
+                    nowMillis = clockMillis,
+                )
+            }
+        }
+
+        val favText = favNotice
+        if (favText != null && !inPip) {
+            Text(
+                favText,
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 28.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.Black.copy(alpha = 0.75f))
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+            )
+        }
+
+        val archiveChannel = catchupChannel
+        if (catchupVisible && archiveChannel != null && !inPip) {
+            CatchupPanel(
+                channel = archiveChannel,
+                onPlay = { url, title, ua ->
+                    catchupVisible = false
+                    controller.stop()
+                    onPlayCatchup("catchup:${archiveChannel.id}:$title", url, title, ua)
+                },
+                onClose = { catchupVisible = false },
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+        }
+
+        // Left-side transparent channel list — d-pad Left opens it, pick a channel to switch.
+        AnimatedVisibility(
+            visible = channelListVisible && !inPip,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.CenterStart),
+        ) {
+            val currentIndex = queue.indexOfFirst { it.id == (queueId ?: currentId) }.coerceAtLeast(0)
+            val listState = rememberLazyListState()
+            LaunchedEffect(Unit) { runCatching { listState.scrollToItem(currentIndex) } }
+            Column(
+                Modifier
+                    .fillMaxHeight()
+                    .width(380.dp)
+                    .background(Color.Black.copy(alpha = 0.72f))
+                    .padding(vertical = 16.dp),
+            ) {
+                Text(
+                    stringResource(R.string.common_channels),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                // A quick "jump back to the channel you just left" pin, TiviMate-style.
+                val lastItem = previousId?.let { pid -> queue.firstOrNull { it.id == pid } }
+                if (lastItem != null && lastItem.id != (queueId ?: currentId)) {
+                    ChannelListRow(
+                        item = lastItem,
+                        playing = false,
+                        focusRequester = null,
+                        leadingLabel = stringResource(R.string.player_last),
+                        onClick = {
+                            playChannelId(lastItem.id)
+                            channelListVisible = false
+                        },
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
+                LazyColumn(state = listState) {
+                    itemsIndexed(queue, key = { _, item -> item.id }) { index, item ->
+                        ChannelListRow(
+                            item = item,
+                            playing = item.id == (queueId ?: currentId),
+                            focusRequester = if (index == currentIndex) listFocus else null,
+                            onClick = {
+                                playChannelId(item.id)
+                                channelListVisible = false
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showBackgroundPrompt) {
+        RecordingBackgroundDialog(
+            onAllow = {
+                showBackgroundPrompt = false
+                context.requestIgnoreBatteryOptimizations()
+            },
+            onDismiss = { showBackgroundPrompt = false },
+        )
+    }
+}
+
+@Composable
+private fun ChannelListRow(
+    item: PlaybackQueue.Item,
+    playing: Boolean,
+    focusRequester: FocusRequester?,
+    onClick: () -> Unit,
+    leadingLabel: String? = null,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val bg = when {
+        focused -> MaterialTheme.colorScheme.primary
+        playing -> MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+        else -> Color.Transparent
+    }
+    val fg = if (focused) MaterialTheme.colorScheme.onPrimary else Color.White
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { focused = it.isFocused }
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // A "Last" tag, or the channel number if the provider gives one — a fixed-width slot so
+        // the logos and names line up down the list.
+        Text(
+            leadingLabel ?: item.number?.toString().orEmpty(),
+            style = MaterialTheme.typography.labelMedium,
+            color = fg.copy(alpha = 0.7f),
+            maxLines = 1,
+            modifier = Modifier.width(40.dp),
+        )
+        AsyncImage(
+            model = item.logoUrl,
+            contentDescription = null,
+            modifier = Modifier.size(32.dp).clip(RoundedCornerShape(4.dp)),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(item.name, style = MaterialTheme.typography.titleMedium, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+private enum class Panel { NONE, SUBTITLES, AUDIO, QUALITY, ASPECT }
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun OptionPanel(
+    panel: Panel,
+    controller: PlayerController,
+    settings: app.opentv.core.AppSettings,
+    tracks: Tracks,
+    variants: List<Channel>,
+    currentId: Long?,
+    resizeMode: Int,
+    onResize: (Int) -> Unit,
+    onTune: (Channel) -> Unit,
+    firstFocus: FocusRequester,
+    onDone: () -> Unit,
+) {
+    val offLabel = stringResource(R.string.player_subtitles_off)
+    val standardLabel = stringResource(R.string.player_quality_standard)
+    val fitLabel = stringResource(R.string.player_aspect_fit)
+    val fillLabel = stringResource(R.string.player_aspect_fill)
+    val stretchLabel = stringResource(R.string.player_aspect_stretch)
+    val options: List<Option> = when (panel) {
+        Panel.SUBTITLES -> buildSubtitleOptions(controller, settings, tracks, offLabel, onDone)
+        Panel.AUDIO -> buildAudioOptions(controller, tracks, onDone)
+        Panel.QUALITY -> variants.map { v ->
+            Option(v.qualityLabel.ifEmpty { standardLabel }, v.id == currentId) { onTune(v); onDone() }
+        }
+        Panel.ASPECT -> listOf(
+            Option(fitLabel, resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) {
+                onResize(AspectRatioFrameLayout.RESIZE_MODE_FIT); onDone()
+            },
+            Option(fillLabel, resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM) {
+                onResize(AspectRatioFrameLayout.RESIZE_MODE_ZOOM); onDone()
+            },
+            Option(stretchLabel, resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FILL) {
+                onResize(AspectRatioFrameLayout.RESIZE_MODE_FILL); onDone()
+            },
+        )
+        Panel.NONE -> emptyList()
+    }
+
+    val title = when (panel) {
+        Panel.SUBTITLES -> stringResource(R.string.player_subtitles)
+        Panel.AUDIO -> stringResource(R.string.player_audio)
+        Panel.QUALITY -> stringResource(R.string.player_quality)
+        Panel.ASPECT -> stringResource(R.string.player_aspect_ratio_title)
+        Panel.NONE -> ""
+    }
+
+    Column(
+        Modifier
+            .widthIn(max = 460.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.Black.copy(alpha = 0.92f))
+            .padding(16.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.7f))
+        Spacer(Modifier.height(8.dp))
+        Column(
+            Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (options.isEmpty()) {
+                Text(stringResource(R.string.player_none_available), color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(8.dp))
+            }
+            options.forEachIndexed { index, option ->
+                OptionRow(
+                    label = option.label,
+                    selected = option.selected,
+                    onClick = option.onClick,
+                    focusRequester = if (index == 0) firstFocus else null,
+                )
+            }
+        }
+    }
+}
+
+private data class Option(val label: String, val selected: Boolean, val onClick: () -> Unit)
+
+@OptIn(UnstableApi::class)
+private fun buildSubtitleOptions(
+    controller: PlayerController,
+    settings: app.opentv.core.AppSettings,
+    tracks: Tracks,
+    offLabel: String,
+    onDone: () -> Unit,
+): List<Option> {
+    val textGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
+    val anySelected = textGroups.any { g -> (0 until g.length).any { g.isTrackSelected(it) } }
+    val list = mutableListOf<Option>()
+    list += Option(offLabel, !anySelected) {
+        controller.disableText()
+        settings.setSubtitlesEnabled(false)
+        onDone()
+    }
+    textGroups.forEach { group ->
+        for (i in 0 until group.length) {
+            if (!group.isTrackSupported(i)) continue
+            val format = group.getTrackFormat(i)
+            list += Option(trackLabel(format.label, format.language, list.size), group.isTrackSelected(i)) {
+                controller.selectTrack(group, i)
+                settings.setSubtitlesEnabled(true)
+                onDone()
+            }
+        }
+    }
+    return list
+}
+
+@OptIn(UnstableApi::class)
+private fun buildAudioOptions(
+    controller: PlayerController,
+    tracks: Tracks,
+    onDone: () -> Unit,
+): List<Option> {
+    val audioGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+    val list = mutableListOf<Option>()
+    audioGroups.forEach { group ->
+        for (i in 0 until group.length) {
+            if (!group.isTrackSupported(i)) continue
+            val format = group.getTrackFormat(i)
+            list += Option(trackLabel(format.label, format.language, list.size), group.isTrackSelected(i)) {
+                controller.selectTrack(group, i)
+                onDone()
+            }
+        }
+    }
+    return list
+}
+
+private fun trackLabel(label: String?, language: String?, index: Int): String {
+    if (!label.isNullOrBlank()) return label
+    if (!language.isNullOrBlank() && language != "und") {
+        return runCatching { Locale(language).displayLanguage.ifBlank { language } }.getOrDefault(language)
+    }
+    return "Track ${index + 1}"
+}
+
+@Composable
+private fun OptionRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    focusRequester: FocusRequester?,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val bg = if (focused) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.08f)
+    val fg = if (focused) MaterialTheme.colorScheme.onPrimary else Color.White
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(RoundedCornerShape(10.dp))
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.titleMedium, color = fg, modifier = Modifier.weight(1f))
+        if (selected) {
+            Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.common_selected), tint = fg)
+        }
+    }
+}
+
+@Composable
+private fun BarChip(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    focusRequester: FocusRequester? = null,
+    iconTint: Color? = null,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val container = when {
+        focused -> MaterialTheme.colorScheme.primary
+        selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+        else -> Color.White.copy(alpha = 0.14f)
+    }
+    val content = if (focused) MaterialTheme.colorScheme.onPrimary else Color.White
+
+    Row(
+        modifier = Modifier
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(RoundedCornerShape(12.dp))
+            .background(container)
+            .then(
+                if (focused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                else Modifier,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = label, tint = if (focused) content else (iconTint ?: content))
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = content)
+    }
+}
+
+private const val CONTROLS_TIMEOUT_MILLIS = 5_000L
+
+/** How long a "better copy available" offer waits for an answer before leaving. */
+private const val SUGGESTION_TIMEOUT_MILLIS = 15_000L
+private const val SWITCHED_NOTICE_MILLIS = 10_000L
+
+private fun isSelectKey(key: Key): Boolean =
+    key == Key.DirectionCenter || key == Key.Enter || key == Key.NumPadEnter
+
+/** How long the compact channel banner stays up after a zap. */
+private const val BANNER_TIMEOUT_MILLIS = 5_000L
+
+/** Longer, for the expanded synopsis — it's there to be read, not glanced at. */
+private const val INFO_TIMEOUT_MILLIS = 15_000L
+
+/** Progress-bar refresh while the banner is up. A minute's drift is invisible on a 4px bar. */
+private const val CLOCK_TICK_MILLIS = 20_000L
+private const val NUMBER_ENTRY_TIMEOUT_MILLIS = 2_000L
+
+/** Maps a remote's number keys (top row and numeric keypad) to a digit, or null for other keys. */
+private fun keyToDigit(key: Key): Char? = when (key) {
+    Key.Zero, Key.NumPad0 -> '0'
+    Key.One, Key.NumPad1 -> '1'
+    Key.Two, Key.NumPad2 -> '2'
+    Key.Three, Key.NumPad3 -> '3'
+    Key.Four, Key.NumPad4 -> '4'
+    Key.Five, Key.NumPad5 -> '5'
+    Key.Six, Key.NumPad6 -> '6'
+    Key.Seven, Key.NumPad7 -> '7'
+    Key.Eight, Key.NumPad8 -> '8'
+    Key.Nine, Key.NumPad9 -> '9'
+    else -> null
+}
+
+/** TV Livre: shows a panel listing through the same banner the guide uses. */
+private fun app.opentv.data.remote.XtreamApi.PanelProgramme.toProgramme(): Programme = Programme(
+    feedId = 0L,
+    epgChannelId = "",
+    startUtcMillis = startUtcMillis,
+    endUtcMillis = endUtcMillis,
+    title = title,
+    description = description,
+)
