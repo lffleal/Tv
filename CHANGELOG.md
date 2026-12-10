@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.11
+
+- Retirada a linha amarela de diagnóstico do ecrã nas Estatísticas.
+
 ## 1.0.10
 
 - **Imagem centrada (de vez)** — o leitor estica-se por cima da margem que ficava do lado da câmara e ocupa a janela toda, de ponta a ponta.

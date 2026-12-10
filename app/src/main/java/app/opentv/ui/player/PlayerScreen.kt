@@ -827,7 +827,7 @@ fun PlayerScreen(
 
         // Stream health, top-left, for as long as the viewer has it switched on.
         val stats = liveStats
-        if (statsOverlay && !inPip && screenDiag.isNotEmpty()) {
+        if (false && statsOverlay && !inPip && screenDiag.isNotEmpty()) { // TV Livre: screen readout, off
             Text(
                 screenDiag,
                 color = Color.Yellow,
