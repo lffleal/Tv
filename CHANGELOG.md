@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.17
+
+- Retirada a parte do Android Auto: o Android Auto não aceita este tipo de app fora da Play Store. A app fica mais leve.
+
 ## 1.0.16
 
 - **Mudar de canal no leitor** — setas grandes ▲▼ à direita (como na TVStar) e botão "Canais" na barra para abrir a lista.

@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- TV Livre: declares the app to Android Auto as a templated (Car App Library) app. -->
-<automotiveApp>
-    <uses name="template" />
-</automotiveApp>
