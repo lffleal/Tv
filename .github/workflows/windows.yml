@@ -51,7 +51,12 @@ jobs:
           fi
 
       - name: Publicar a app
-        run: dotnet publish windows/TVLivre/TVLivre.csproj -c Release -r win-x64 --self-contained true -o publish
+        shell: pwsh
+        run: |
+          dotnet publish windows/TVLivre/TVLivre.csproj -c Release -r win-x64 --self-contained true -o publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # A app é só de 64 bits: o VLC de 32 bits é peso a mais.
+          if (Test-Path publish\libvlc\win-x86) { Remove-Item -Recurse -Force publish\libvlc\win-x86 }
 
       - name: Instalar o Inno Setup (se faltar)
         shell: pwsh

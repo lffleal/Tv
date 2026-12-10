@@ -260,7 +260,7 @@ public partial class MainWindow : Window
     private void ChannelList_Click(object sender, MouseButtonEventArgs e)
     {
         // Carregar na estrela não muda de canal.
-        for (var d = e.OriginalSource as DependencyObject; d != null && d != ChannelList; d = Parent(d))
+        for (var d = e.OriginalSource as DependencyObject; d != null && d != ChannelList; d = UpOne(d))
         {
             if (d is ButtonBase) return;
             if (d is ListBoxItem { DataContext: ChannelItem item })
@@ -590,7 +590,7 @@ public partial class MainWindow : Window
 
     private void CatchupList_Click(object sender, MouseButtonEventArgs e)
     {
-        for (var d = e.OriginalSource as DependencyObject; d != null && d != CatchupList; d = Parent(d))
+        for (var d = e.OriginalSource as DependencyObject; d != null && d != CatchupList; d = UpOne(d))
         {
             if (d is ListBoxItem { DataContext: CatchupRow { Programme: { } p } })
             {
@@ -787,7 +787,8 @@ public partial class MainWindow : Window
     {
         if (e.ClickCount == 2) ToggleFullscreen();
         else ShowControls();
-        Overlay.Focus();
+        // Depois de clicar no vídeo, as setas mudam de canal (e não andam na lista).
+        if (!Overlay.Focus()) Keyboard.Focus(this);
     }
 
     private void Overlay_MouseWheel(object sender, MouseWheelEventArgs e)
@@ -979,7 +980,7 @@ public partial class MainWindow : Window
     // Pequenas ajudas
     // =====================================================================================
 
-    private static DependencyObject? Parent(DependencyObject d) =>
+    private static DependencyObject? UpOne(DependencyObject d) =>
         d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
 
     private static string Hm(DateTimeOffset t) => t.LocalDateTime.ToString("HH:mm");
