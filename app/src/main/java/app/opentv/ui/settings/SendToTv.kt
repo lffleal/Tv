@@ -25,6 +25,7 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
@@ -84,7 +85,7 @@ fun rememberSendToTv(): () -> Unit {
                             when (result) {
                                 null -> {
                                     target = null
-                                    toast("Conta enviada. A TV vai carregar os canais.")
+                                    toast("Conta e favoritos enviados. A TV vai carregar os canais.")
                                 }
                                 else -> toast(result)
                             }
@@ -121,6 +122,12 @@ private suspend fun sendTo(context: android.content.Context, target: SendToTv.Ta
     val graph = ServiceLocator.get(context)
     val source: Source = graph.sourceRepository.enabled().firstOrNull()
         ?: return "Este telemóvel ainda não tem nenhuma conta configurada."
+    // The favourites of this account go along, so the TV starts with the same ★ channels.
+    val favourites = runCatching {
+        graph.catalogRepository.observeFavouriteChannels().first()
+            .filter { it.sourceId == source.id }
+            .map { it.streamId }
+    }.getOrDefault(emptyList())
     return withContext(Dispatchers.IO) {
         runCatching {
             val body = FormBody.Builder()
@@ -131,6 +138,7 @@ private suspend fun sendTo(context: android.content.Context, target: SendToTv.Ta
                 .add("username", source.username.orEmpty())
                 .add("password", source.password.orEmpty())
                 .add("code", code)
+                .add("favs", favourites.joinToString(","))
                 .build()
             val request = Request.Builder().url("${target.base}/submit").post(body).build()
             graph.httpClient.newCall(request).execute().use { response ->

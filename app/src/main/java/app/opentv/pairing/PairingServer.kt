@@ -281,6 +281,10 @@ class PairingServer(private val scope: CoroutineScope) {
         )
         output.flush()
 
+        // TV Livre: favourites sent along by the phone's TV Livre, applied once the channels load.
+        form["favs"]?.takeIf { it.isNotBlank() }?.let { favs ->
+            app.opentv.data.db.PendingFavourites.set(favs.split(','))
+        }
         _state.value = State.Received(draft)
         // Nothing more to receive. Shut the door immediately rather than leaving a socket
         // open on the user's network for the rest of the timeout.
@@ -324,7 +328,7 @@ class PairingServer(private val scope: CoroutineScope) {
         const val TAG = "PairingServer"
         const val SESSION_TIMEOUT_MINUTES = 5L
         const val SOCKET_TIMEOUT_MILLIS = 15_000
-        const val MAX_BODY_BYTES = 16 * 1024
+        const val MAX_BODY_BYTES = 64 * 1024
         const val MAX_CODE_ATTEMPTS = 5
     }
 }

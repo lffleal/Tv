@@ -290,7 +290,7 @@ interface ChannelDao {
         // TV Livre: a provider that swaps a channel for a new copy gives it a new stream id, so the
         // old row is about to be deleted along with the user's favourite on it. Find the copy that
         // replaced it and hand the user's state over. Only an unambiguous match is used.
-        val handedOver = carryOverReplacedChannels(existing.values, merged)
+        val handedOver = PendingFavourites.applyTo(carryOverReplacedChannels(existing.values, merged))
         // Chunked so a 40,000-channel playlist does not build one enormous statement.
         handedOver.chunked(UPSERT_CHUNK).forEach { upsertAll(it) }
         deleteStale(sourceId, syncStamp)
@@ -916,4 +916,25 @@ object ChannelChangeNotices {
     fun moved(from: String, to: String) = _pending.update { it + Notice.Moved(from, to) }
     fun lost(name: String) = _pending.update { it + Notice.Lost(name) }
     fun consume(): List<Notice> = _pending.getAndUpdate { emptyList() }
+}
+
+/**
+ * TV Livre: favourites sent from a phone together with the account ("Enviar a conta para uma TV").
+ * The TV has no channels yet when they arrive, so they wait here and are applied the first time
+ * the catalogue is saved, matched by the provider's stream id (same provider, same ids).
+ */
+object PendingFavourites {
+    @Volatile private var streamIds: Set<String> = emptySet()
+
+    fun set(ids: Collection<String>) {
+        streamIds = ids.filter { it.isNotBlank() }.toSet()
+    }
+
+    fun applyTo(channels: List<Channel>): List<Channel> {
+        val wanted = streamIds
+        if (wanted.isEmpty()) return channels
+        if (channels.none { it.streamId in wanted }) return channels
+        streamIds = emptySet()
+        return channels.map { if (it.streamId in wanted && !it.favourite) it.copy(favourite = true) else it }
+    }
 }

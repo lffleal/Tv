@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.20
+
+- **Favoritos vão junto** — ao enviar a conta do telemóvel para a TV, os favoritos ★ também passam; a TV abre logo nos mesmos favoritos.
+
 ## 1.0.19
 
 - **Enviar a conta para uma TV** — no telemóvel, Definições → "Enviar a conta para uma TV": lês com a câmara o código QR que a TV Livre mostra na TV, escreves os 6 números, e a TV fica configurada com a mesma conta. Telemóvel e TV na mesma rede Wi-Fi.
