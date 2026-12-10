@@ -167,6 +167,10 @@ interface ChannelDao {
     @Query("SELECT * FROM channels WHERE id = :id")
     suspend fun byId(id: Long): Channel?
 
+    /** TV Livre: the channels of a provider that keep an archive ("Para trás"). */
+    @Query("SELECT * FROM channels WHERE sourceId = :sourceId AND tvArchive = 1")
+    suspend fun archivedOf(sourceId: Long): List<Channel>
+
     /** Every quality variant of one logical channel, best first. */
     @Query(
         """

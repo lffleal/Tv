@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.21
+
+- **"Para trás" em todas as cópias de um canal** — o fornecedor só grava uma cópia de cada canal (ex.: Sport TV 1 HD). Agora o botão "Para trás" aparece também nas outras cópias (LOW, HQ, Full HD…) e vai buscar a gravação à cópia gravada.
+
 ## 1.0.20
 
 - **Favoritos vão junto** — ao enviar a conta do telemóvel para a TV, os favoritos ★ também passam; a TV abre logo nos mesmos favoritos.

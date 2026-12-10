@@ -486,7 +486,8 @@ fun PlayerScreen(
         val id = queueId ?: return@LaunchedEffect
         val channel = graph.catalogRepository.channel(id)
         favNow = channel?.favourite == true
-        catchupChannel = channel?.takeIf { it.tvArchive }
+        // TV Livre: any copy of a recorded channel gets "Para trás", replaying from the recorded copy.
+        catchupChannel = channel?.let { graph.catalogRepository.archivedCopy(it) }
     }
     LaunchedEffect(favNotice) {
         if (favNotice == null) return@LaunchedEffect

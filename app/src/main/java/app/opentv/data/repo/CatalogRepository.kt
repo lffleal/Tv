@@ -184,6 +184,25 @@ class CatalogRepository(
 
     suspend fun channel(id: Long): Channel? = channelDao.byId(id)
 
+    /**
+     * TV Livre: the copy of [channel] that keeps an archive. Providers often record only one copy of
+     * a channel (e.g. "Sport TV 1 HD" but not its LOW/HQ/Full HD copies), so "Para trás" on any copy
+     * replays from the recorded one — matched by guide id, else by the name without quality words.
+     */
+    suspend fun archivedCopy(channel: Channel): Channel? {
+        if (channel.tvArchive) return channel
+        val archived = channelDao.archivedOf(channel.sourceId)
+        if (archived.isEmpty()) return null
+        val ids = listOfNotNull(channel.epgChannelId, channel.epgOverrideId).filter { it.isNotBlank() }
+        archived.firstOrNull { other ->
+            ids.isNotEmpty() && listOfNotNull(other.epgChannelId, other.epgOverrideId).any { it in ids }
+        }?.let { return it }
+        val base = baseChannelName(channel.name)
+        if (base.isEmpty()) return null
+        return archived.filter { baseChannelName(it.name) == base }.singleOrNull()
+            ?: archived.firstOrNull { baseChannelName(it.name) == base }
+    }
+
     suspend fun movie(id: Long): Movie? = movieDao.byId(id)
 
     /**
@@ -954,4 +973,15 @@ class CatalogRepository(
          */
         const val NORMALIZER_VERSION = 3
     }
+}
+
+/** TV Livre: "PT| Sport TV 1 Full HD" and "PT: SPORT TV 1 LOW" both become "sporttv1". */
+internal fun baseChannelName(raw: String): String {
+    var name = raw.lowercase()
+    val cut = name.indexOfFirst { it == '|' || it == ':' }
+    if (cut in 1..4) name = name.substring(cut + 1)
+    val qualityWords = setOf("hd", "fhd", "uhd", "4k", "hq", "lq", "low", "sd", "hevc", "h265", "h264", "full", "backup", "raw", "50fps", "60fps")
+    return name.split(Regex("[^\\p{L}\\p{N}]+"))
+        .filter { it.isNotEmpty() && it !in qualityWords }
+        .joinToString("")
 }
