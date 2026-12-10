@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.13
+
+- **Android Auto (só som)** — a TV Livre aparece no carro como app de rádio, com a pasta "Favoritos". Escolhes um canal e ouves a emissão (o relato do jogo, por exemplo), com o programa que está a dar; os botões do volante passam de favorito em favorito. O Android Auto não permite vídeo a conduzir.
+
 ## 1.0.12
 
 - Igual à 1.0.10 (a linha de diagnóstico continua nas Estatísticas). Nova publicação.
