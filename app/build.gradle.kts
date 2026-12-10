@@ -14,8 +14,8 @@ android {
         applicationId = "pt.lffleal.tvlivre"
         minSdk = 23
         targetSdk = 35
-        versionCode = 19
-        versionName = "1.0.18"
+        versionCode = 20
+        versionName = "1.0.19"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -144,6 +144,8 @@ dependencies {
     implementation(libs.androidx.documentfile)
     implementation(libs.coil.compose)
     implementation(libs.zxing.core)
+    // TV Livre: Google's QR scanner (no camera permission needed), to send the account to a TV.
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 
     // SMB/CIFS client for recording to a NAS (Synology etc.) and playing those recordings
     // back in-app over the network. Pure-Java SMB2/3, no native bits.

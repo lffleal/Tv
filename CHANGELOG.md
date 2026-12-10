@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.19
+
+- **Enviar a conta para uma TV** — no telemóvel, Definições → "Enviar a conta para uma TV": lês com a câmara o código QR que a TV Livre mostra na TV, escreves os 6 números, e a TV fica configurada com a mesma conta. Telemóvel e TV na mesma rede Wi-Fi.
+
 ## 1.0.18
 
 - **Configurar a TV pelo telemóvel com o link M3U** — na página que a TV abre no telemóvel (pelo código QR), colar o link M3U completo passa a configurar a conta Xtream sozinho.
