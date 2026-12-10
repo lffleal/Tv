@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.15
+
+- **Abre sempre nos Favoritos** — também quando voltas à app depois de a deixares nas apps recentes (desde que haja favoritos). Voltar de um canal mantém o separador onde estavas.
+
 ## 1.0.14
 
 - **TV no ecrã do Android Auto** — a TV Livre aparece no carro com os Favoritos; ao escolher um, o canal dá no ecrã do carro, com o som nas colunas. Botões para canal anterior, seguinte e voltar à lista. **A imagem só aparece com o carro parado**: a andar, fica só o som e um aviso, e a imagem volta ao parar.
