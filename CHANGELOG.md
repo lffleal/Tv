@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.18
+
+- **Configurar a TV pelo telemóvel com o link M3U** — na página que a TV abre no telemóvel (pelo código QR), colar o link M3U completo passa a configurar a conta Xtream sozinho.
+
 ## 1.0.17
 
 - Retirada a parte do Android Auto: o Android Auto não aceita este tipo de app fora da Play Store. A app fica mais leve.

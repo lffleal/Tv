@@ -255,14 +255,17 @@ class PairingServer(private val scope: CoroutineScope) {
             return
         }
 
+        // TV Livre: a full M3U link pasted on the phone (".../get.php?username=…&password=…") becomes
+        // an Xtream login, whichever type was picked — faster, and with now/next and catch-up.
+        val xtream = app.opentv.ui.onboarding.splitXtreamLink(url)
         val draft = Source(
             name = form["name"].orEmpty().trim().ifBlank {
-                if (kind == SourceKind.XTREAM) "My provider" else "My playlist"
+                if (kind == SourceKind.XTREAM || xtream != null) "My provider" else "My playlist"
             },
-            kind = kind,
-            url = url,
-            username = form["username"]?.trim()?.takeIf { it.isNotEmpty() },
-            password = form["password"]?.takeIf { it.isNotEmpty() },
+            kind = if (xtream != null) SourceKind.XTREAM else kind,
+            url = xtream?.first ?: url,
+            username = xtream?.second ?: form["username"]?.trim()?.takeIf { it.isNotEmpty() },
+            password = xtream?.third ?: form["password"]?.takeIf { it.isNotEmpty() },
             epgUrl = form["epg"]?.trim()?.takeIf { it.isNotEmpty() },
         )
 
