@@ -100,15 +100,9 @@ class MainActivity : ComponentActivity() {
         app.opentv.core.LeaveGuard.handingOff = false
     }
 
-    // TV Livre: leaving the app (Home, another app, TV standby) closes it, so it always starts
-    // fresh and never lingers in the background. Rotation/config changes and the app's own
-    // hand-offs (update installer, a settings page) are the exceptions.
-    override fun onStop() {
-        super.onStop()
-        if (!isChangingConfigurations && !app.opentv.core.LeaveGuard.handingOff) {
-            finishAndRemoveTask()
-        }
-    }
+    // TV Livre: the app stays in the recent apps when you leave it. The player lets go of the
+    // stream as soon as the app is out of sight (see PlayerScreen), so the single connection the
+    // account allows is free for another device.
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2
+
+- **Mais simples** — só TV em direto: sem Filmes, Séries, Gravações, Pesquisa nem Perfis no menu.
+- **Fica nas apps recentes** — a app já não se fecha sozinha ao sair; a ligação ao servidor é libertada logo, para a conta (1 ligação) ficar livre noutro aparelho.
+
 ## 1.0.1
 
 - **Ícone novo** — fundo azul em toda a forma do ícone, com uma bola de futebol; banner da Android TV a condizer.

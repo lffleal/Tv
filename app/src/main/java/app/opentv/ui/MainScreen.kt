@@ -124,14 +124,8 @@ fun MainScreen(
     val seriesEnabled by settings.seriesEnabled.collectAsState()
     val libraryEnabled by settings.libraryEnabled.collectAsState()
     val visibleTabs = remember(liveEnabled, moviesEnabled, seriesEnabled, libraryEnabled) {
-        buildList {
-            if (liveEnabled) add(Tab.LIVE)
-            if (moviesEnabled) add(Tab.MOVIES)
-            if (seriesEnabled) add(Tab.SHOWS)
-            if (libraryEnabled) add(Tab.LIBRARY)
-            // Never an empty shell: with everything switched off, Live TV stays.
-            if (isEmpty()) add(Tab.LIVE)
-        }
+        // TV Livre: kept simple on purpose — live TV only (no films, series or recordings).
+        listOf(Tab.LIVE)
     }
     // The default/home tab is the first visible one — Live TV normally, otherwise the first type
     // still switched on (or Recordings if none are).
@@ -302,12 +296,6 @@ private fun CompactTopBar(
         IconButton(onClick = bellAction) {
             app.opentv.update.UpdateBellIcon()
         }
-        IconButton(onClick = onOpenSearch) {
-            Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.nav_search))
-        }
-        IconButton(onClick = onOpenProfiles) {
-            Icon(Icons.Filled.Person, contentDescription = activeProfileName)
-        }
         IconButton(onClick = onOpenSettings) {
             Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.nav_settings))
         }
@@ -429,8 +417,6 @@ private fun NavRail(
             updateWaiting,
             app.opentv.update.rememberBellAction(),
         )
-        RailItem(Icons.Filled.Search, stringResource(R.string.nav_search), expanded, false, onOpenSearch)
-        RailItem(Icons.Filled.Person, activeProfileName, expanded, false, onOpenProfiles)
         RailItem(Icons.Filled.Settings, stringResource(R.string.nav_settings), expanded, false, onOpenSettings)
     }
 }
