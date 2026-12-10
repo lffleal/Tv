@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.0.11
+## 1.0.12
 
-- Retirada a linha amarela de diagnóstico do ecrã nas Estatísticas.
+- Igual à 1.0.10 (a linha de diagnóstico continua nas Estatísticas). Nova publicação.
 
 ## 1.0.10
 
