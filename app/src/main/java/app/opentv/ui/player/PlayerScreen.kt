@@ -97,6 +97,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.Tracks
@@ -282,6 +284,7 @@ fun PlayerScreen(
         controller.player.addListener(sizeListener)
         onDispose { controller.player.removeListener(sizeListener) }
     }
+    var screenDiag by remember { mutableStateOf("") }
     var favNow by remember { mutableStateOf(false) }
     var favNotice by remember { mutableStateOf<String?>(null) }
     // TV Livre: "Para trás" — this channel's past programmes that can be replayed.
@@ -457,9 +460,11 @@ fun PlayerScreen(
         scope.launch {
             val channel = graph.catalogRepository.channel(id) ?: return@launch
             val target = !channel.favourite
-            // Every quality copy follows, the same as favouriting from the channel grid.
-            val copies = graph.catalogRepository.variants(channel).map { it.id } + channel.id
-            copies.distinct().forEach { graph.catalogRepository.setChannelFavourite(it, target) }
+            // Adding favourites only this channel. Removing also clears the copies an earlier
+            // version starred along with it (the provider's "copies" can be other channels).
+            val ids = if (target) listOf(channel.id)
+            else graph.catalogRepository.variants(channel).map { it.id } + channel.id
+            ids.distinct().forEach { graph.catalogRepository.setChannelFavourite(it, target) }
             favNow = target
             favNotice = context.getString(
                 if (target) R.string.tvlivre_fav_added else R.string.tvlivre_fav_removed,
@@ -727,6 +732,20 @@ fun PlayerScreen(
             }
             .focusRequester(rootFocus)
             .focusable()
+            // TV Livre: where the player really sits on the screen, shown with the statistics.
+            .onGloballyPositioned { coords ->
+                val box = coords.boundsInWindow()
+                val onScreen = IntArray(2).also { view.getLocationOnScreen(it) }
+                val root = view.rootView
+                val cut = androidx.core.view.ViewCompat.getRootWindowInsets(view)?.displayCutout
+                val mode = if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    context.findActivity()?.window?.attributes?.layoutInDisplayCutoutMode ?: -1
+                } else -1
+                screenDiag = "janela ${root.width}×${root.height} · vista em ${onScreen[0]},${onScreen[1]} " +
+                    "· leitor ${box.left.toInt()},${box.top.toInt()} ${box.width.toInt()}×${box.height.toInt()} " +
+                    "· câmara E${cut?.safeInsetLeft ?: 0} T${cut?.safeInsetTop ?: 0} D${cut?.safeInsetRight ?: 0} " +
+                    "· modo $mode · Android ${android.os.Build.VERSION.SDK_INT}"
+            }
             .pointerInput(Unit) {
                 detectTapGestures { if (controlsVisible) controlsVisible = false else reveal() }
             },
@@ -787,6 +806,14 @@ fun PlayerScreen(
 
         // Stream health, top-left, for as long as the viewer has it switched on.
         val stats = liveStats
+        if (statsOverlay && !inPip && screenDiag.isNotEmpty()) {
+            Text(
+                screenDiag,
+                color = Color.Yellow,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.align(Alignment.TopCenter).background(Color.Black.copy(alpha = 0.7f)).padding(6.dp),
+            )
+        }
         if (statsOverlay && stats != null && !inPip && !channelListVisible) {
             StreamStatsOverlay(stats, Modifier.align(Alignment.TopStart).padding(24.dp))
         }

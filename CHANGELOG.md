@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.9
+
+- **Favoritos certos** — a ★ no leitor passa a marcar só o canal que estás a ver (antes marcava também outros canais parecidos). "Remover dos favoritos" limpa esses extra.
+- "★ Favoritos" sem estrela repetida.
+- **Diagnóstico de ecrã** — com "Estatísticas" ligado no leitor, aparece em cima a posição real da imagem no ecrã, para acertar a centragem.
+
 ## 1.0.8
 
 - **Imagem centrada** — no telemóvel deitado, a imagem já não fica empurrada para a direita pela zona da câmara: o leitor usa o ecrã de ponta a ponta e centra a imagem.

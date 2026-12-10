@@ -319,7 +319,7 @@ fun HomeScreen(
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        QualityChip("★ " + stringResource(R.string.guide_favourites), favouritesOnly) {
+        QualityChip(stringResource(R.string.guide_favourites), favouritesOnly) {
             if (hasFavourites) viewModel.selectFavourites()
             else android.widget.Toast.makeText(
                 context,
