@@ -98,6 +98,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
@@ -285,6 +286,10 @@ fun PlayerScreen(
         onDispose { controller.player.removeListener(sizeListener) }
     }
     var screenDiag by remember { mutableStateOf("") }
+    var slotLeft by remember { mutableIntStateOf(0) }
+    var slotTop by remember { mutableIntStateOf(0) }
+    var windowWidth by remember { mutableIntStateOf(0) }
+    var windowHeight by remember { mutableIntStateOf(0) }
     var favNow by remember { mutableStateOf(false) }
     var favNotice by remember { mutableStateOf<String?>(null) }
     // TV Livre: "Para trás" — this channel's past programmes that can be replayed.
@@ -676,6 +681,22 @@ fun PlayerScreen(
 
     Box(
         Modifier
+            // TV Livre: something above the player keeps a camera-wide margin on the left, so the
+            // player measures where it was put and stretches itself over the whole window,
+            // edge to edge. A no-op when it already fills the window (a TV, a tablet).
+            .onGloballyPositioned { slot ->
+                val b = slot.boundsInWindow()
+                slotLeft = b.left.toInt()
+                slotTop = b.top.toInt()
+                windowWidth = view.rootView.width
+                windowHeight = view.rootView.height
+            }
+            .layout { measurable, constraints ->
+                val width = if (windowWidth > 0) maxOf(constraints.maxWidth, windowWidth) else constraints.maxWidth
+                val height = if (windowHeight > 0) maxOf(constraints.maxHeight, windowHeight) else constraints.maxHeight
+                val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(width, height))
+                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-slotLeft, -slotTop) }
+            }
             .fillMaxSize()
             .background(Color.Black)
             .onPreviewKeyEvent { event ->

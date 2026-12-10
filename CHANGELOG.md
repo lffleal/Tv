@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.10
+
+- **Imagem centrada (de vez)** — o leitor estica-se por cima da margem que ficava do lado da câmara e ocupa a janela toda, de ponta a ponta.
+
 ## 1.0.9
 
 - **Favoritos certos** — a ★ no leitor passa a marcar só o canal que estás a ver (antes marcava também outros canais parecidos). "Remover dos favoritos" limpa esses extra.
