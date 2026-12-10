@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- **Ícone novo** — fundo azul em toda a forma do ícone, com uma bola de futebol; banner da Android TV a condizer.
+
 ## 1.0.0 — TV Livre
 
 - **TV Livre** — nome, ícone azul e identificador próprios (`pt.lffleal.tvlivre`), assinada sempre com a mesma chave (guardada nos Secrets do GitHub) para as atualizações instalarem por cima.
