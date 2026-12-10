@@ -238,6 +238,31 @@ fun PlayerScreen(
 
     var controlsVisible by remember { mutableStateOf(true) }
 
+    // TV Livre: the player takes the whole screen — status and navigation bars hidden (a swipe
+    // from the edge brings them back for a moment) and the picture allowed under the camera cut-out,
+    // so a 16:9 match uses every bit of the phone's height.
+    DisposableEffect(Unit) {
+        val window = context.findActivity()?.window
+        val bars = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView) }
+        val cutoutSupported = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
+        val previousCutout = if (window != null && cutoutSupported) window.attributes.layoutInDisplayCutoutMode else 0
+        if (window != null && cutoutSupported) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        bars?.systemBarsBehavior =
+            androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        onDispose {
+            bars?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            if (window != null && cutoutSupported) {
+                window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = previousCutout }
+            }
+        }
+    }
+
     // TV Livre: favourite straight from the player, without leaving the channel.
     var favNow by remember { mutableStateOf(false) }
     var favNotice by remember { mutableStateOf<String?>(null) }

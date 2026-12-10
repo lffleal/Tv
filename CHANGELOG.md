@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+
+- **Imagem em ecrã inteiro** — no leitor, as barras do telemóvel escondem-se e a imagem pode ocupar também a zona da câmara, por isso o jogo fica do tamanho máximo. Um deslizar a partir da margem mostra as barras por um momento.
+
 ## 1.0.2
 
 - **Mais simples** — só TV em direto: sem Filmes, Séries, Gravações, Pesquisa nem Perfis no menu.
