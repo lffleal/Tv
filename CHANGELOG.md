@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.7
+
+- **Ícone novo** — televisão branca com a bola de futebol no ecrã, sobre fundo azul. O mesmo desenho no banner da Android TV e no logótipo dentro da app.
+
 ## 1.0.6
 
 - **Imagem automática** — novo modo "Automático", que passa a ser o normal: na TV a imagem fica exata; num telemóvel comprido enche o ecrã quando isso corta só uma faixa fina, e senão ajusta, para nunca cortar o resultado nem o logótipo do canal. Os outros modos continuam no botão "Imagem".
