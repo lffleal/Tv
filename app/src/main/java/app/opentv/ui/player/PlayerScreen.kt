@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
@@ -264,6 +265,19 @@ fun PlayerScreen(
     }
 
     // TV Livre: favourite straight from the player, without leaving the channel.
+    // TV Livre: the stream's own picture size, for "Tamanho original".
+    var videoWidthPx by remember { mutableIntStateOf(0) }
+    var videoHeightPx by remember { mutableIntStateOf(0) }
+    DisposableEffect(controller) {
+        val sizeListener = object : androidx.media3.common.Player.Listener {
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                videoWidthPx = videoSize.width
+                videoHeightPx = videoSize.height
+            }
+        }
+        controller.player.addListener(sizeListener)
+        onDispose { controller.player.removeListener(sizeListener) }
+    }
     var favNow by remember { mutableStateOf(false) }
     var favNotice by remember { mutableStateOf<String?>(null) }
     // TV Livre: "Para trás" — this channel's past programmes that can be replayed.
@@ -713,8 +727,22 @@ fun PlayerScreen(
                 detectTapGestures { if (controlsVisible) controlsVisible = false else reveal() }
             },
     ) {
+        // TV Livre: 16:9, 4:3 and original size are drawn by giving the video a box of that shape.
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val videoBox = when (resizeMode) {
+            PictureMode.RATIO_16_9 -> Modifier.align(Alignment.Center).aspectRatio(16f / 9f)
+            PictureMode.RATIO_4_3 -> Modifier.align(Alignment.Center).aspectRatio(4f / 3f)
+            PictureMode.ORIGINAL -> if (videoWidthPx > 0 && videoHeightPx > 0) {
+                with(density) {
+                    Modifier.align(Alignment.Center).size(videoWidthPx.toDp(), videoHeightPx.toDp())
+                }
+            } else {
+                Modifier.fillMaxSize()
+            }
+            else -> Modifier.fillMaxSize()
+        }
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = videoBox,
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     player = controller.player
@@ -727,7 +755,7 @@ fun PlayerScreen(
                     )
                 }
             },
-            update = { it.resizeMode = resizeMode },
+            update = { it.resizeMode = PictureMode.viewResizeMode(resizeMode) },
         )
 
         // The channel number as you type it, top-right, until it resolves.
@@ -925,8 +953,13 @@ fun PlayerScreen(
                         }
                     }
                     Spacer(Modifier.width(10.dp))
-                    BarChip(Icons.Filled.AspectRatio, stringResource(R.string.player_aspect), panel == Panel.ASPECT) {
-                        panel = if (panel == Panel.ASPECT) Panel.NONE else Panel.ASPECT; interaction++
+                    // TV Livre: like TVStar, each press moves to the next picture size.
+                    BarChip(Icons.Filled.AspectRatio, "Imagem: " + PictureMode.label(resizeMode), false) {
+                        val nextMode = PictureMode.next(resizeMode)
+                        resizeMode = nextMode
+                        settings.setPlayerResizeMode(nextMode)
+                        favNotice = "Imagem: " + PictureMode.label(nextMode)
+                        interaction++
                     }
                     Spacer(Modifier.width(10.dp))
                     BarChip(

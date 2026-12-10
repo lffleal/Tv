@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5
+
+- **Tamanhos de imagem como na TVStar** — o botão "Imagem" na barra do leitor muda a cada toque: Ajustar → Preencher → Esticar → 16:9 → 4:3 → Tamanho original. Aparece o nome do modo no ecrã e a app lembra-se da escolha.
+
 ## 1.0.4
 
 - **Favoritos à vista** — botões "★ Favoritos" e "Todos os canais" no topo da lista. A app abre nos favoritos quando há algum; os canais favoritos têm uma ★ no canto. A ver um favorito, as setas mudam só entre favoritos.
