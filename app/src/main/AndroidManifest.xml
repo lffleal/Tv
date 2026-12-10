@@ -11,6 +11,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- TV Livre: Android Auto — draw on the car screen, and know when the car is moving. -->
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+    <uses-permission android:name="com.google.android.gms.permission.CAR_SPEED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- Offline downloads: a finite file transfer runs as a foreground worker (dataSync type). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
@@ -110,16 +114,21 @@
             </intent-filter>
         </activity>
 
-        <!-- TV Livre: o som dos favoritos no Android Auto (app de rádio). -->
+        <!--
+          TV Livre: a TV no ecrã do Android Auto. Apresenta-se como app de navegação para receber
+          um ecrã onde desenhar; a imagem só aparece com o carro parado (ver car/CarPlayerScreen).
+        -->
         <service
-            android:name=".car.CarAudioService"
-            android:exported="true"
-            android:foregroundServiceType="mediaPlayback">
+            android:name=".car.TvCarAppService"
+            android:exported="true">
             <intent-filter>
-                <action android:name="androidx.media3.session.MediaLibraryService" />
-                <action android:name="android.media.browse.MediaBrowserService" />
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.NAVIGATION" />
             </intent-filter>
         </service>
+        <meta-data
+            android:name="androidx.car.app.minCarApiLevel"
+            android:value="1" />
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />

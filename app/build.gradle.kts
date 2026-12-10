@@ -14,8 +14,8 @@ android {
         applicationId = "pt.lffleal.tvlivre"
         minSdk = 23
         targetSdk = 35
-        versionCode = 14
-        versionName = "1.0.13"
+        versionCode = 15
+        versionName = "1.0.14"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -127,6 +127,9 @@ dependencies {
     implementation(libs.media3.exoplayer.rtsp)
     implementation(libs.media3.ui)
     implementation(libs.media3.session)
+    // TV Livre: Android Auto (Car App Library; app-projected gives the car speed on Android Auto).
+    implementation("androidx.car.app:app:1.4.0")
+    implementation("androidx.car.app:app-projected:1.4.0")
     implementation(libs.media3.datasource.okhttp)
 
     implementation(libs.room.runtime)

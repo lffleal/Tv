@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.14
+
+- **TV no ecrã do Android Auto** — a TV Livre aparece no carro com os Favoritos; ao escolher um, o canal dá no ecrã do carro, com o som nas colunas. Botões para canal anterior, seguinte e voltar à lista. **A imagem só aparece com o carro parado**: a andar, fica só o som e um aviso, e a imagem volta ao parar.
+- Retirado o modo "só som" da 1.0.13.
+
 ## 1.0.13
 
 - **Android Auto (só som)** — a TV Livre aparece no carro como app de rádio, com a pasta "Favoritos". Escolhes um canal e ouves a emissão (o relato do jogo, por exemplo), com o programa que está a dar; os botões do volante passam de favorito em favorito. O Android Auto não permite vídeo a conduzir.
