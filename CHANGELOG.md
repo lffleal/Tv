@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.25
+
+- **Da TV para o telemóvel** — na TV: Definições → "Enviar a conta para o telemóvel" mostra um código QR. No telemóvel: Definições → "Trocar conta com a TV", lê o código e escreve os 6 números. O telemóvel fica com a conta, os favoritos e as definições da TV. Se o telemóvel já tiver a mesma conta, os favoritos passam a ser iguais aos da TV.
+- **As definições também vão do telemóvel para a TV** (tamanho da imagem, PIN, categorias escondidas, legendas…), junto com a conta e os favoritos.
+
 ## 1.0.24
 
 - **Religa sozinha quando a emissão não arranca** — se um canal fica a carregar mais de 12 segundos (ao abrir ou a meio), a app volta a ligar automaticamente, até 3 vezes, em vez de teres de sair e entrar.

@@ -77,12 +77,19 @@ fun SettingsHubScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     val onTv = remember(context) { app.opentv.isRunningOnTelevision(context) }
     val sendToTv = rememberSendToTv()
+    val sendToPhone = rememberSendToPhone()
     val entries = listOfNotNull(
         if (onTv) null else HubEntry(
             Icons.Filled.Tv,
-            "Enviar a conta para uma TV",
-            "Lê o código QR da TV Livre na TV e configura-a sem escrever nada",
+            "Trocar conta com a TV",
+            "Lê o código QR da TV: envia ou recebe a conta, os favoritos e as definições",
             sendToTv,
+        ),
+        if (!onTv) null else HubEntry(
+            Icons.Filled.PhoneAndroid,
+            "Enviar a conta para o telemóvel",
+            "Mostra um código QR para o telemóvel receber a conta, os favoritos e as definições",
+            sendToPhone,
         ),
         HubEntry(Icons.Filled.Dns, stringResource(R.string.settings_providers_title), stringResource(R.string.settings_providers_subtitle), onOpenProviders),
         HubEntry(Icons.Filled.Extension, stringResource(R.string.settings_addons_title), stringResource(R.string.settings_addons_subtitle), onOpenAddons),

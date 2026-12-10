@@ -75,8 +75,13 @@ fun PhonePairingScreen(
         }
     }
 
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     LaunchedEffect(state) {
-        (state as? PairingServer.State.Received)?.let { onReceived(it.draft) }
+        (state as? PairingServer.State.Received)?.let {
+            // TV Livre: the phone's settings (picture size, PIN…) come along with the account.
+            app.opentv.pairing.SettingsTransfer.import(appContext, it.settings)
+            onReceived(it.draft)
+        }
     }
 
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {

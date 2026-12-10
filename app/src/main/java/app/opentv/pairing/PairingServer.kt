@@ -70,7 +70,7 @@ class PairingServer(private val scope: CoroutineScope) {
         data object Idle : State
         data class Listening(val session: Session) : State
         /** The phone submitted details. The UI takes it from here. */
-        data class Received(val draft: Source) : State
+        data class Received(val draft: Source, val settings: String? = null) : State
         data class Failed(val reason: String) : State
     }
 
@@ -285,7 +285,7 @@ class PairingServer(private val scope: CoroutineScope) {
         form["favs"]?.takeIf { it.isNotBlank() }?.let { favs ->
             app.opentv.data.db.PendingFavourites.set(favs.split(','))
         }
-        _state.value = State.Received(draft)
+        _state.value = State.Received(draft, form["settings"])
         // Nothing more to receive. Shut the door immediately rather than leaving a socket
         // open on the user's network for the rest of the timeout.
         running = false

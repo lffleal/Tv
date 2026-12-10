@@ -39,13 +39,14 @@ import okhttp3.Request
  * nothing to type or paste.
  */
 object SendToTv {
-    data class Target(val base: String, val token: String)
+    /** [receive]: the TV is offering its account ("Enviar a conta para o telemóvel"). */
+    data class Target(val base: String, val token: String, val receive: Boolean = false)
 
-    /** The TV's QR holds "http://<ip>:<port>/?t=<token>". */
+    /** The TV's QR holds "http://<ip>:<port>/?t=<token>" (plus "&m=export" when the TV is sending). */
     fun parse(raw: String?): Target? {
         val url = raw?.trim()?.toHttpUrlOrNull() ?: return null
         val token = url.queryParameter("t")?.takeIf { it.isNotBlank() } ?: return null
-        return Target("${url.scheme}://${url.host}:${url.port}", token)
+        return Target("${url.scheme}://${url.host}:${url.port}", token, url.queryParameter("m") == "export")
     }
 }
 
@@ -80,18 +81,40 @@ fun rememberSendToTv(): () -> Unit {
                     onClick = {
                         sending = true
                         scope.launch {
+                            if (current.receive) {
+                                val result = receiveFrom(context, current, code)
+                                sending = false
+                                toast(result.message)
+                                if (result.ok) {
+                                    target = null
+                                    if (result.restart) {
+                                        kotlinx.coroutines.delay(1_500)
+                                        restartApp(context)
+                                    }
+                                }
+                                return@launch
+                            }
                             val result = sendTo(context, current, code)
                             sending = false
                             when (result) {
                                 null -> {
                                     target = null
-                                    toast("Conta e favoritos enviados. A TV vai carregar os canais.")
+                                    toast("Conta, favoritos e definições enviados. A TV vai carregar os canais.")
                                 }
                                 else -> toast(result)
                             }
                         }
                     },
-                ) { Text(if (sending) "A enviar…" else "Enviar") }
+                ) {
+                    Text(
+                        when {
+                            sending && current.receive -> "A receber…"
+                            sending -> "A enviar…"
+                            current.receive -> "Receber"
+                            else -> "Enviar"
+                        },
+                    )
+                }
             },
             dismissButton = {
                 TextButton(enabled = !sending, onClick = { target = null }) { Text("Cancelar") }
@@ -139,6 +162,7 @@ private suspend fun sendTo(context: android.content.Context, target: SendToTv.Ta
                 .add("password", source.password.orEmpty())
                 .add("code", code)
                 .add("favs", favourites.joinToString(","))
+                .add("settings", app.opentv.pairing.SettingsTransfer.export(context))
                 .build()
             val request = Request.Builder().url("${target.base}/submit").post(body).build()
             graph.httpClient.newCall(request).execute().use { response ->
@@ -153,4 +177,92 @@ private suspend fun sendTo(context: android.content.Context, target: SendToTv.Ta
             "Não chegou à TV. O telemóvel e a TV têm de estar na mesma rede Wi-Fi."
         }
     }
+}
+
+private data class ReceiveResult(val ok: Boolean, val message: String, val restart: Boolean = false)
+
+/**
+ * TV Livre: fetches the TV's account, favourites and settings. If this phone already has the same
+ * account, its favourites become exactly the TV's; otherwise the account is added and the channels
+ * load with the TV's favourites marked. Settings that changed restart the app so they take effect.
+ */
+private suspend fun receiveFrom(
+    context: android.content.Context,
+    target: SendToTv.Target,
+    code: String,
+): ReceiveResult = withContext(Dispatchers.IO) {
+    val graph = ServiceLocator.get(context)
+    val json = runCatching {
+        val body = FormBody.Builder().add("t", target.token).add("code", code).build()
+        val request = Request.Builder().url("${target.base}/export").post(body).build()
+        graph.httpClient.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            when {
+                response.code == 403 -> return@withContext ReceiveResult(false, "Código errado. Confirma os 6 números na TV.")
+                response.code == 409 -> return@withContext ReceiveResult(false, "A TV ainda não tem nenhuma conta configurada.")
+                !response.isSuccessful -> return@withContext ReceiveResult(false, "A TV não respondeu. Volta a abrir o código QR na TV.")
+                else -> org.json.JSONObject(text)
+            }
+        }
+    }.getOrElse {
+        return@withContext ReceiveResult(false, "Não chegou à TV. O telemóvel e a TV têm de estar na mesma rede Wi-Fi.")
+    }
+
+    val favs = json.optJSONArray("favs")?.let { arr -> (0 until arr.length()).map { arr.optString(it) } }
+        .orEmpty().filter { it.isNotBlank() }
+    val draft = Source(
+        name = json.optString("name").ifBlank { "O meu fornecedor" },
+        kind = if (json.optString("kind") == "m3u") SourceKind.M3U else SourceKind.XTREAM,
+        url = json.optString("url"),
+        username = json.optString("username").takeIf { it.isNotBlank() },
+        password = json.optString("password").takeIf { it.isNotBlank() },
+        epgUrl = json.optString("epg").takeIf { it.isNotBlank() },
+    )
+    if (draft.url.isBlank()) return@withContext ReceiveResult(false, "A TV não enviou a conta.")
+
+    fun sameServer(a: String, b: String): Boolean {
+        val x = a.trim().toHttpUrlOrNull() ?: return a.trim().trimEnd('/') == b.trim().trimEnd('/')
+        val y = b.trim().toHttpUrlOrNull() ?: return false
+        return x.host.equals(y.host, ignoreCase = true) && x.port == y.port
+    }
+
+    val existing = graph.sourceRepository.observeAll().first().firstOrNull {
+        sameServer(it.url, draft.url) && it.username.orEmpty() == draft.username.orEmpty()
+    }
+    val message: String
+    if (existing != null) {
+        if (draft.password != null && draft.password != existing.password) {
+            graph.sourceRepository.save(existing.copy(password = draft.password))
+        }
+        if (favs.isNotEmpty()) {
+            val wanted = favs.toSet()
+            val dao = graph.database.channels()
+            for (channel in dao.forSource(existing.id)) {
+                val fav = channel.streamId in wanted
+                if (channel.favourite != fav) dao.setFavourite(channel.id, fav)
+            }
+        }
+        message = "Favoritos e definições da TV recebidos."
+    } else {
+        val id = graph.sourceRepository.save(draft)
+        val saved = graph.sourceRepository.byId(id)
+            ?: return@withContext ReceiveResult(false, "Não foi possível guardar a conta.")
+        app.opentv.data.db.PendingFavourites.set(favs)
+        runCatching { graph.catalogRepository.syncLive(saved, System.currentTimeMillis()) }
+        message = "Conta, favoritos e definições da TV recebidos."
+    }
+    val settingsChanged = app.opentv.pairing.SettingsTransfer.import(context, json.optJSONObject("settings")?.toString())
+    ReceiveResult(
+        ok = true,
+        message = if (settingsChanged) "$message A app vai reiniciar para aplicar as definições." else message,
+        restart = settingsChanged,
+    )
+}
+
+/** Reopens TV Livre from scratch so settings read at start-up take effect. */
+private fun restartApp(context: android.content.Context) {
+    val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+    intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    context.startActivity(intent)
+    Runtime.getRuntime().exit(0)
 }
