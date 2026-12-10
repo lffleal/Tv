@@ -53,6 +53,9 @@ import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
@@ -986,6 +989,14 @@ fun PlayerScreen(
                     BarChip(Icons.Filled.Info, stringResource(R.string.player_info), false) {
                         showBanner(currentId, expand = true)
                     }
+                    // TV Livre: the channel list, one tap away.
+                    if (queue.isNotEmpty()) {
+                        Spacer(Modifier.width(10.dp))
+                        BarChip(Icons.AutoMirrored.Filled.List, "Canais", false) {
+                            controlsVisible = false
+                            channelListVisible = true
+                        }
+                    }
                     Spacer(Modifier.width(10.dp))
                     BarChip(
                         if (favNow) Icons.Filled.Star else Icons.Outlined.StarOutline,
@@ -1091,6 +1102,41 @@ fun PlayerScreen(
                 onClose = { catchupVisible = false },
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
+        }
+
+        // TV Livre: big up/down arrows on the right, like TVStar, to change channel with a tap.
+        if (controlsVisible && !inPip && queue.size > 1 && !channelListVisible && !catchupVisible) {
+            Column(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 16.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .padding(6.dp),
+            ) {
+                androidx.compose.material3.IconButton(
+                    onClick = { zapBy(-1); interaction++ },
+                    modifier = Modifier.size(72.dp),
+                ) {
+                    androidx.compose.material3.Icon(
+                        Icons.Filled.KeyboardArrowUp,
+                        contentDescription = "Canal anterior",
+                        tint = Color(0xFF4FC3F7),
+                        modifier = Modifier.size(64.dp),
+                    )
+                }
+                androidx.compose.material3.IconButton(
+                    onClick = { zapBy(1); interaction++ },
+                    modifier = Modifier.size(72.dp),
+                ) {
+                    androidx.compose.material3.Icon(
+                        Icons.Filled.KeyboardArrowDown,
+                        contentDescription = "Canal seguinte",
+                        tint = Color(0xFF4FC3F7),
+                        modifier = Modifier.size(64.dp),
+                    )
+                }
+            }
         }
 
         // Left-side transparent channel list — d-pad Left opens it, pick a channel to switch.

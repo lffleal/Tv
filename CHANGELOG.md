@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.16
+
+- **Mudar de canal no leitor** — setas grandes ▲▼ à direita (como na TVStar) e botão "Canais" na barra para abrir a lista.
+
 ## 1.0.15
 
 - **Abre sempre nos Favoritos** — também quando voltas à app depois de a deixares nas apps recentes (desde que haja favoritos). Voltar de um canal mantém o separador onde estavas.
