@@ -95,6 +95,15 @@ fun ChannelGrid(
                         .background(MaterialTheme.colorScheme.surface),
                     contentAlignment = Alignment.Center,
                 ) {
+                    // TV Livre: a star in the corner marks a favourite.
+                    if (row.primary.favourite) {
+                        Text(
+                            "★",
+                            color = Color(0xFFFFC107),
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                        )
+                    }
                     val logo = row.primary.logoUrl
                     if (logo.isNullOrBlank()) {
                         // No logo: the channel's initials stand in, so the tile is never blank.

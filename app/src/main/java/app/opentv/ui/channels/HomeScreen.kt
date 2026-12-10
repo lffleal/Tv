@@ -298,8 +298,37 @@ fun HomeScreen(
         )
     }
 
-    // TV Livre: no category rail, no preview, no guide — every channel as a logo grid.
+    // TV Livre: no category rail, no preview, no guide — every channel as a logo grid, with two
+    // buttons on top: Favoritos and Todos. It opens on the favourites when there are any.
+    val favouriteChannels by remember { graph.catalogRepository.observeFavouriteChannels() }
+        .collectAsState(initial = null)
+    val hasFavourites = !favouriteChannels.isNullOrEmpty()
+    var openedOnFavourites by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.selectSource(null); viewModel.search("") }
+    LaunchedEffect(favouriteChannels) {
+        val list = favouriteChannels ?: return@LaunchedEffect
+        if (!openedOnFavourites) {
+            openedOnFavourites = true
+            if (list.isNotEmpty()) viewModel.selectFavourites()
+        } else if (list.isEmpty() && favouritesOnly) {
+            viewModel.selectCategory(null)
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        QualityChip("★ " + stringResource(R.string.guide_favourites), favouritesOnly) {
+            if (hasFavourites) viewModel.selectFavourites()
+            else android.widget.Toast.makeText(
+                context,
+                context.getString(R.string.tvlivre_no_favourites_hint),
+                android.widget.Toast.LENGTH_LONG,
+            ).show()
+        }
+        QualityChip(stringResource(R.string.guide_all_channels), !favouritesOnly) { viewModel.selectCategory(null) }
+    }
     Box(Modifier.fillMaxSize()) {
         if (rows.isEmpty()) {
             when {
@@ -317,6 +346,7 @@ fun HomeScreen(
                 minTileWidth = if (compact) 100.dp else 140.dp,
             )
         }
+    }
     }
 
     // The record menu for a programme picked in the grid.

@@ -8,4 +8,5 @@
     <string name="tvlivre_close">Fechar</string>
     <string name="tvlivre_fav_replaced">Favorito passado: %1$s → %2$s</string>
     <string name="tvlivre_fav_lost">%1$s deixou de existir e saiu dos favoritos</string>
+    <string name="tvlivre_no_favourites_hint">Ainda não há favoritos. Mantém o dedo num canal (ou tecla Menu) e escolhe Favorito, ou toca em ★ enquanto vês.</string>
 </resources>
