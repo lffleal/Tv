@@ -379,6 +379,7 @@ fun PlayerScreen(
 
     fun tuneTo(channel: Channel, debounce: Boolean = false) {
         currentId = channel.id
+        app.opentv.ui.channels.LastWatched.channelId = channel.id
         paused = false
         settings.lastChannelId = channel.id
         scope.launch {

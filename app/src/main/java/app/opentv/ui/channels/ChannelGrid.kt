@@ -19,7 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,18 +63,36 @@ fun ChannelGrid(
     minTileWidth: Dp = 140.dp,
     modifier: Modifier = Modifier,
 ) {
+    // TV Livre: coming back from the player, the selection lands on the channel that was playing
+    // (not on the buttons at the top), scrolled into view, so the remote carries on from there.
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val returnFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var returned by remember { mutableStateOf(false) }
+    val target = LastWatched.channelId
+    val targetIndex = if (target == null) -1 else rows.indexOfFirst { row ->
+        row.primary.id == target || row.variants.any { it.id == target }
+    }
+    androidx.compose.runtime.LaunchedEffect(targetIndex) {
+        if (returned || targetIndex < 0) return@LaunchedEffect
+        returned = true
+        runCatching { gridState.scrollToItem(targetIndex) }
+        kotlinx.coroutines.delay(80)
+        runCatching { returnFocus.requestFocus() }
+    }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minTileWidth),
+        state = gridState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        items(rows, key = { it.key }) { row ->
+        itemsIndexed(rows, key = { _, it -> it.key }) { index, row ->
             var focused by remember { mutableStateOf(false) }
             Column(
                 Modifier
                     .fillMaxWidth()
+                    .then(if (index == targetIndex) Modifier.focusRequester(returnFocus) else Modifier)
                     .scale(if (focused) 1.06f else 1f)
                     .clip(RoundedCornerShape(14.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -138,3 +157,8 @@ fun ChannelGrid(
 private fun initialsOf(name: String): String =
     name.split(' ', '-', '|').filter { it.isNotBlank() }.take(2)
         .joinToString("") { it.first().uppercase() }.ifEmpty { "TV" }
+
+/** TV Livre: the last channel the player showed, so the grid can put the selection back on it. */
+object LastWatched {
+    @Volatile var channelId: Long? = null
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.23
+
+- **Voltar atrás continua no canal** — ao sair do leitor, a seleção fica no canal que estava a dar (mesmo que tenhas mudado de canal no leitor), em vez de saltar para "Favoritos" no topo. O separador onde estavas também se mantém.
+
 ## 1.0.22
 
 - **Endereço com https corrigido sozinho** — se o servidor só aceitar http e o endereço for escrito com "https://", a app troca para "http://" em vez de dar o erro "Unable to parse TLS packet header".
