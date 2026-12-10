@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.22
+
+- **Endereço com https corrigido sozinho** — se o servidor só aceitar http e o endereço for escrito com "https://", a app troca para "http://" em vez de dar o erro "Unable to parse TLS packet header".
+
 ## 1.0.21
 
 - **"Para trás" em todas as cópias de um canal** — o fornecedor só grava uma cópia de cada canal (ex.: Sport TV 1 HD). Agora o botão "Para trás" aparece também nas outras cópias (LOW, HQ, Full HD…) e vai buscar a gravação à cópia gravada.

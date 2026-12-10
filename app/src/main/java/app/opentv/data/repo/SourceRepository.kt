@@ -26,7 +26,7 @@ class SourceRepository(
     suspend fun byId(id: Long): Source? = dao.byId(id)
 
     suspend fun save(source: Source): Long = withContext(Dispatchers.IO) {
-        val normalised = source.copy(url = normaliseUrl(source.url, source.kind))
+        val normalised = httpIfNoTls(source.copy(url = normaliseUrl(source.url, source.kind)))
         if (source.id == 0L) dao.insert(normalised)
         else {
             dao.update(normalised)
@@ -40,7 +40,7 @@ class SourceRepository(
             when (source.kind) {
                 SourceKind.XTREAM -> {
                     val info = api.authenticate(
-                        source.copy(url = normaliseUrl(source.url, source.kind)),
+                        httpIfNoTls(source.copy(url = normaliseUrl(source.url, source.kind))),
                     )
                     buildString {
                         append("Connected")
@@ -58,6 +58,23 @@ class SourceRepository(
                 }
             }
         }
+    }
+
+    /**
+     * TV Livre: most IPTV servers only speak plain http, but people (and keyboards) often type
+     * "https://". When the server answers a secure connection with plain text, switch the address
+     * to http so it simply works, instead of failing with "Unable to parse TLS packet header".
+     */
+    private fun httpIfNoTls(source: Source): Source {
+        if (!source.url.startsWith("https://", ignoreCase = true)) return source
+        val tlsBroken = runCatching {
+            val connection = java.net.URL(source.url).openConnection() as java.net.HttpURLConnection
+            connection.connectTimeout = 6_000
+            connection.readTimeout = 6_000
+            connection.requestMethod = "HEAD"
+            try { connection.responseCode } finally { connection.disconnect() }
+        }.exceptionOrNull()?.let { it is javax.net.ssl.SSLException } == true
+        return if (tlsBroken) source.copy(url = "http://" + source.url.substring("https://".length)) else source
     }
 
     companion object {
