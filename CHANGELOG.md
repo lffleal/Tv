@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.8
+
+- **Imagem centrada** — no telemóvel deitado, a imagem já não fica empurrada para a direita pela zona da câmara: o leitor usa o ecrã de ponta a ponta e centra a imagem.
+
 ## 1.0.7
 
 - **Ícone novo** — televisão branca com a bola de futebol no ecrã, sobre fundo azul. O mesmo desenho no banner da Android TV e no logótipo dentro da app.

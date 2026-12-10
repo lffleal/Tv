@@ -143,7 +143,11 @@ class MainActivity : ComponentActivity() {
                     // (portrait phone) one keeps everything clear of the status bar, the gesture
                     // bar and the keyboard in one place, here.
                     Box(
-                        if (app.opentv.ui.isCompactWidth()) {
+                        // TV Livre: never in landscape — the player must reach the screen's edges.
+                        if (app.opentv.ui.isCompactWidth() &&
+                            androidx.compose.ui.platform.LocalConfiguration.current.orientation !=
+                            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                        ) {
                             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
                         } else {
                             Modifier.fillMaxSize()
