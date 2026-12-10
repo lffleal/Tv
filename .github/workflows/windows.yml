@@ -1,0 +1,94 @@
+name: Windows
+
+# TV Livre para Windows: compila o .exe e o instalador sempre que algo em windows/ muda.
+# Se a <Version> do windows/TVLivre/TVLivre.csproj ainda não tiver release, publica
+# «windows-v<versão>» com o TVLivre-Setup.exe. Estas releases são marcadas como pré-release e
+# nunca «latest», para a app Android continuar a encontrar só os APK nas atualizações.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'windows/**'
+      - '.github/workflows/windows.yml'
+  pull_request:
+    paths:
+      - 'windows/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compilar para Windows
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Versão
+        id: ver
+        shell: bash
+        run: |
+          VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' windows/TVLivre/TVLivre.csproj | head -1)
+          TAG="windows-v${VERSION}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && ! git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publicar a app
+        run: dotnet publish windows/TVLivre/TVLivre.csproj -c Release -r win-x64 --self-contained true -o publish
+
+      - name: Instalar o Inno Setup (se faltar)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+
+      - name: Criar o instalador
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc "/DAppVersion=${{ steps.ver.outputs.version }}" "/DSourceDir=$PWD\publish" "/O$PWD\dist" windows\installer\TVLivre.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path publish\* -DestinationPath dist\TVLivre-Windows-portatil.zip
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Guardar os ficheiros
+        uses: actions/upload-artifact@v4
+        with:
+          name: TVLivre-Windows
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publicar release
+        if: steps.ver.outputs.publish == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: TV Livre para Windows ${{ steps.ver.outputs.version }}
+          prerelease: true
+          make_latest: false
+          files: dist/*
+          body: |
+            **TV Livre para Windows ${{ steps.ver.outputs.version }}**
+
+            - **TVLivre-Setup.exe** — instalador (não pede administrador). Se o Windows mostrar «O Windows protegeu o PC», carrega em «Mais informações» → «Executar mesmo assim».
+            - **TVLivre-Windows-portatil.zip** — a mesma app sem instalar: descompacta e abre o TVLivre.exe.
+
+            Compilado pelo GitHub Actions a partir deste commit.

@@ -4,6 +4,14 @@ Leitor IPTV pessoal para Android, Android TV e Fire TV, baseado no [OpenTV](http
 
 A APK é compilada pelo GitHub Actions: cada alteração em `main` com uma `versionName` nova publica uma release com `TVLivre.apk`.
 
+## TV Livre para Windows
+
+Versão para computador (pasta `windows/`, C# / WPF com o motor de vídeo do VLC): só TV em direto, favoritos ★, «a dar agora / a seguir», ver para trás, tamanhos de imagem e ecrã inteiro. Na primeira vez pede o link M3U da conta.
+
+O workflow **Windows** compila o `TVLivre-Setup.exe` (instalador) e um `.zip` portátil. Subir a `<Version>` em `windows/TVLivre/TVLivre.csproj` publica uma release `windows-v<versão>` (marcada como pré-release, para não baralhar as atualizações da app Android). A app avisa quando há versão nova.
+
+Teclas: ↑ ↓ mudar de canal · F ou F11 ecrã inteiro · Esc sair · Z tamanho da imagem · M som · L lista · espaço e ← → no «para trás».
+
 ---
 
 # OpenTV

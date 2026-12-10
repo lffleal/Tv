@@ -16,3 +16,9 @@ captures/
 
 # Kotlin compiler transient logs
 .kotlin/
+
+# Windows (.NET)
+windows/**/bin/
+windows/**/obj/
+publish/
+dist/

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- TV Livre para Windows: só TV em direto, a partir de uma conta Xtream. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>TVLivre</AssemblyName>
+    <RootNamespace>TVLivre</RootNamespace>
+    <ApplicationIcon>Assets\tvlivre.ico</ApplicationIcon>
+    <!-- Subir esta versão e enviar para o main publica uma nova versão Windows (windows-v<versão>). -->
+    <Version>1.0.0</Version>
+    <Product>TV Livre</Product>
+    <Company>lffleal</Company>
+    <Copyright>GPL-3.0-or-later</Copyright>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SatelliteResourceLanguages>pt</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LibVLCSharp.WPF" Version="3.9.0" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.21" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\tvlivre.png" />
+  </ItemGroup>
+
+</Project>

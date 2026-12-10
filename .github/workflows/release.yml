@@ -5,6 +5,8 @@ on:
     tags: ['v*']
     # Xutos: a merge to main that raises versionName publishes v<versionName> by itself.
     branches: [main]
+    # TV Livre: mudanças só na versão Windows não mexem nos APK (o filtro não se aplica às tags).
+    paths-ignore: ['windows/**', '.github/workflows/windows.yml']
   workflow_dispatch:
 
 permissions:
