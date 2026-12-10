@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.24
+
+- **Religa sozinha quando a emissão não arranca** — se um canal fica a carregar mais de 12 segundos (ao abrir ou a meio), a app volta a ligar automaticamente, até 3 vezes, em vez de teres de sair e entrar.
+- **Menos travagens em Full HD** — depois de uma paragem, junta mais vídeo de reserva antes de continuar; ligações mortas são detetadas mais depressa; se o descodificador da box falhar, tenta outro.
+- Respostas estranhas do servidor ("demasiadas ligações") passam a ser tentadas de novo.
+
 ## 1.0.23
 
 - **Voltar atrás continua no canal** — ao sair do leitor, a seleção fica no canal que estava a dar (mesmo que tenhas mudado de canal no leitor), em vez de saltar para "Favoritos" no topo. O separador onde estavas também se mantém.

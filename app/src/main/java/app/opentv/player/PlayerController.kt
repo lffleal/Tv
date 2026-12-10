@@ -124,6 +124,8 @@ class PlayerController(
     val tracks: StateFlow<Tracks> = _tracks.asStateFlow()
 
     private var switchJob: Job? = null
+    /** TV Livre: watches a live stream that sits "a carregar" too long and reconnects it. */
+    private var stallJob: Job? = null
     private var current: Request? = null
     private var consecutiveFailures = 0
 
@@ -167,7 +169,9 @@ class PlayerController(
                 401, 404, 410 -> C_TIME_UNSET
                 403, 405, 429, 500, 502, 503, 504 -> backoffFor(info.errorCount)
                 null -> backoffFor(info.errorCount) // network blips
-                else -> super.getRetryDelayMsFor(info)
+                // TV Livre: panels answer "too many connections" with odd codes (458, 509, 512…)
+                // for a second or two after the previous channel's connection closed.
+                else -> if ((statusCode ?: 0) in 400..599) backoffFor(info.errorCount) else super.getRetryDelayMsFor(info)
             }
         }
 
@@ -191,6 +195,11 @@ class PlayerController(
     }
 
     val player: ExoPlayer = ExoPlayer.Builder(context)
+        // TV Livre: if the box's preferred decoder fails on a Full HD stream, try the next one
+        // instead of giving up.
+        .setRenderersFactory(
+            androidx.media3.exoplayer.DefaultRenderersFactory(context).setEnableDecoderFallback(true),
+        )
         .setSeekBackIncrementMs(SEEK_INCREMENT_MILLIS)
         .setSeekForwardIncrementMs(SEEK_INCREMENT_MILLIS)
         .setMediaSourceFactory(
@@ -231,6 +240,7 @@ class PlayerController(
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
+                    watchForStall(playbackState)
                     val title = current?.title.orEmpty()
                     _state.value = when (playbackState) {
                         Player.STATE_BUFFERING -> State.Buffering(title)
@@ -245,6 +255,7 @@ class PlayerController(
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
+                    stallJob?.cancel()
                     consecutiveFailures++
                     val request = current
                     _state.value = State.Error(
@@ -266,6 +277,33 @@ class PlayerController(
 
     init {
         diagnostics?.attach(player)
+    }
+
+    /**
+     * TV Livre: a live stream that stays "a carregar" for [STALL_RESTART_MILLIS] — on start, when
+     * the panel still holds the previous connection open and sends nothing, or mid-programme, when
+     * the feed dries up — is reconnected automatically, the way leaving and coming back did by hand.
+     * Gives up after [MAX_AUTO_RESTARTS] tries in a row and says so.
+     */
+    private fun watchForStall(playbackState: Int) {
+        stallJob?.cancel()
+        val request = current ?: return
+        if (playbackState != Player.STATE_BUFFERING || !request.isLive) return
+        stallJob = scope.launch {
+            delay(if (preview) PREVIEW_STALL_RESTART_MILLIS else STALL_RESTART_MILLIS)
+            if (current != request || player.playbackState != Player.STATE_BUFFERING) return@launch
+            consecutiveFailures++
+            if (consecutiveFailures < MAX_AUTO_RESTARTS) {
+                play(request, debounce = false, restart = true)
+            } else {
+                player.stop()
+                _state.value = State.Error(
+                    title = request.title,
+                    message = "A emissão não está a chegar. Tenta de novo ou escolhe outro canal.",
+                    canRetry = true,
+                )
+            }
+        }
     }
 
     /**
@@ -380,6 +418,7 @@ class PlayerController(
 
     fun stop() {
         switchJob?.cancel()
+        stallJob?.cancel()
         current = null
         app.opentv.diagnostics.PlaybackBusy.set(this, false)
         diagnostics?.onStopped()
@@ -390,6 +429,7 @@ class PlayerController(
 
     fun release() {
         switchJob?.cancel()
+        stallJob?.cancel()
         app.opentv.diagnostics.PlaybackBusy.set(this, false)
         diagnostics?.onStopped()
         player.release()
@@ -418,7 +458,11 @@ class PlayerController(
         const val MIN_BUFFER_MILLIS = 15_000
         const val MAX_BUFFER_MILLIS = 60_000
         const val BUFFER_FOR_PLAYBACK_MILLIS = 2_500
-        const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MILLIS = 5_000
+        // TV Livre: after a stall, rebuild a bigger cushion before resuming so Full HD on a weak
+        // Wi-Fi doesn't stop-start every few seconds.
+        const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MILLIS = 8_000
+        const val STALL_RESTART_MILLIS = 12_000L
+        const val PREVIEW_STALL_RESTART_MILLIS = 15_000L
 
         // DVR mode (pause & rewind live TV): keep a couple of minutes behind the live edge to seek
         // into, and let the forward buffer grow to match so a pause of up to a couple of minutes

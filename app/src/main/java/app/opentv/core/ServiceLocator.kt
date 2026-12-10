@@ -68,7 +68,8 @@ object ServiceLocator {
         val streamingHttpClient: OkHttpClient by lazy {
             httpClient.newBuilder()
                 .callTimeout(0, TimeUnit.MILLISECONDS)
-                .readTimeout(30, TimeUnit.SECONDS)
+                // TV Livre: 15 s (was 30) so a dead connection is noticed and reopened sooner.
+                .readTimeout(15, TimeUnit.SECONDS)
                 .followRedirects(true)
                 .followSslRedirects(true)
                 .retryOnConnectionFailure(true)
