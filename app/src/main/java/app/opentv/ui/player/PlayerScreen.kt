@@ -729,6 +729,9 @@ fun PlayerScreen(
     ) {
         // TV Livre: 16:9, 4:3 and original size are drawn by giving the video a box of that shape.
         val density = androidx.compose.ui.platform.LocalDensity.current
+        val screenConfig = androidx.compose.ui.platform.LocalConfiguration.current
+        val screenWidthPx = with(density) { screenConfig.screenWidthDp.dp.roundToPx() }
+        val screenHeightPx = with(density) { screenConfig.screenHeightDp.dp.roundToPx() }
         val videoBox = when (resizeMode) {
             PictureMode.RATIO_16_9 -> Modifier.align(Alignment.Center).aspectRatio(16f / 9f)
             PictureMode.RATIO_4_3 -> Modifier.align(Alignment.Center).aspectRatio(4f / 3f)
@@ -755,7 +758,13 @@ fun PlayerScreen(
                     )
                 }
             },
-            update = { it.resizeMode = PictureMode.viewResizeMode(resizeMode) },
+            update = {
+                it.resizeMode = if (resizeMode == PictureMode.AUTO) {
+                    PictureMode.autoMode(screenWidthPx, screenHeightPx, videoWidthPx, videoHeightPx)
+                } else {
+                    PictureMode.viewResizeMode(resizeMode)
+                }
+            },
         )
 
         // The channel number as you type it, top-right, until it resolves.

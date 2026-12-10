@@ -18,9 +18,11 @@ object PictureMode {
     const val RATIO_16_9 = 100
     const val RATIO_4_3 = 101
     const val ORIGINAL = 102
+    /** Picks Ajustar or Preencher by itself, from the screen's shape and the picture's shape. */
+    const val AUTO = 103
 
     /** The order the picture button walks through, one press at a time. */
-    private val cycle = listOf(FIT, FILL, STRETCH, RATIO_16_9, RATIO_4_3, ORIGINAL)
+    private val cycle = listOf(AUTO, FIT, FILL, STRETCH, RATIO_16_9, RATIO_4_3, ORIGINAL)
 
     fun next(mode: Int): Int {
         val at = cycle.indexOf(mode)
@@ -33,8 +35,25 @@ object PictureMode {
         RATIO_16_9 -> "16:9"
         RATIO_4_3 -> "4:3"
         ORIGINAL -> "Tamanho original"
+        AUTO -> "Automático"
         else -> "Ajustar"
     }
+
+    /**
+     * Automático: on a 16:9 TV a 16:9 match already fits exactly. On a long phone screen (about
+     * 20:9) "Ajustar" leaves black bars at the sides, so when filling the screen would cut only a
+     * thin strip (at most [MAX_AUTO_CROP] of the picture) it fills; otherwise it fits, so nothing
+     * important — the score, the channel logo — is ever cut off.
+     */
+    fun autoMode(screenWidth: Int, screenHeight: Int, videoWidth: Int, videoHeight: Int): Int {
+        if (screenWidth <= 0 || screenHeight <= 0 || videoWidth <= 0 || videoHeight <= 0) return FIT
+        val screen = screenWidth.toFloat() / screenHeight
+        val video = videoWidth.toFloat() / videoHeight
+        val crop = 1f - minOf(screen, video) / maxOf(screen, video)
+        return if (crop <= MAX_AUTO_CROP) FILL else FIT
+    }
+
+    private const val MAX_AUTO_CROP = 0.20f
 
     /** What the player view itself should do: custom modes stretch into a box of the right shape. */
     fun viewResizeMode(mode: Int): Int = when (mode) {

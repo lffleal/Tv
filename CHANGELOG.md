@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.6
+
+- **Imagem automática** — novo modo "Automático", que passa a ser o normal: na TV a imagem fica exata; num telemóvel comprido enche o ecrã quando isso corta só uma faixa fina, e senão ajusta, para nunca cortar o resultado nem o logótipo do canal. Os outros modos continuam no botão "Imagem".
+
 ## 1.0.5
 
 - **Tamanhos de imagem como na TVStar** — o botão "Imagem" na barra do leitor muda a cada toque: Ajustar → Preencher → Esticar → 16:9 → 4:3 → Tamanho original. Aparece o nome do modo no ecrã e a app lembra-se da escolha.

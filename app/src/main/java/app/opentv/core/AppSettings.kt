@@ -325,7 +325,7 @@ class AppSettings private constructor(context: Context) {
      * constant (0 = Fit). Persisted so the choice survives leaving the player, which testers asked
      * for — picking Fill every single time you open a channel gets old fast.
      */
-    private val _playerResizeMode = MutableStateFlow(prefs.getInt(KEY_RESIZE_MODE, 0))
+    private val _playerResizeMode = MutableStateFlow(prefs.getInt(KEY_RESIZE_MODE, app.opentv.ui.player.PictureMode.AUTO))
     val playerResizeMode: StateFlow<Int> = _playerResizeMode.asStateFlow()
 
     fun setPlayerResizeMode(mode: Int) {
@@ -513,7 +513,7 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_CONTENT_SERIES = "content_series"
         private const val KEY_CONTENT_LIBRARY = "content_library"
         private const val KEY_LAST_CHANNEL = "last_channel_id"
-        private const val KEY_RESIZE_MODE = "player_resize_mode"
+        private const val KEY_RESIZE_MODE = "tvlivre_picture_mode" // TV Livre: new key, so everyone starts on Automático
         private const val KEY_LANGUAGE = "language_tag"
         private const val DEFAULT_LANGUAGE = "pt"
 
