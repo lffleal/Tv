@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.26
+
+- **Voltar atrás mantém o separador** — se estavas em Favoritos, voltas a Favoritos; se estavas em Todos os canais, voltas a Todos os canais (antes saltava sempre para Todos), com a seleção no canal que estava a dar.
+
 ## 1.0.25
 
 - **Da TV para o telemóvel** — na TV: Definições → "Enviar a conta para o telemóvel" mostra um código QR. No telemóvel: Definições → "Trocar conta com a TV", lê o código e escreve os 6 números. O telemóvel fica com a conta, os favoritos e as definições da TV. Se o telemóvel já tiver a mesma conta, os favoritos passam a ser iguais aos da TV.

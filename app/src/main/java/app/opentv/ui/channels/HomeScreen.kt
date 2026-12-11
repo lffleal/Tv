@@ -304,7 +304,16 @@ fun HomeScreen(
         .collectAsState(initial = null)
     val hasFavourites = !favouriteChannels.isNullOrEmpty()
     var openedOnFavourites by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { viewModel.selectSource(null); viewModel.search("") }
+    // TV Livre: only the first time this screen opens. Coming back from a channel must keep the
+    // tab the person was on (Favoritos or Todos) — selectSource() resets it to Todos.
+    var filtersReset by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!filtersReset) {
+            filtersReset = true
+            viewModel.selectSource(null)
+            viewModel.search("")
+        }
+    }
     // TV Livre: every time the app comes back to the front, it opens on the favourites again.
     // The activity's lifecycle (not this screen's), so coming back from the player keeps the tab.
     val homeLifecycle = (context.findActivity() as? androidx.lifecycle.LifecycleOwner
