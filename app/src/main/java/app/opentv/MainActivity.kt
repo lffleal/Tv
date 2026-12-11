@@ -98,6 +98,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.opentv.core.LeaveGuard.handingOff = false
+        // TV Livre: the app came to the front (opened, or back from another app) → Favoritos.
+        app.opentv.ui.channels.OpenOnFavourites.request.value = true
     }
 
     // TV Livre: the app stays in the recent apps when you leave it. The player lets go of the

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.28
+
+- **Corrigido: voltar de um canal em "Todos os canais" já não salta para Favoritos.** Só abre em Favoritos quando a própria app é aberta ou volta para a frente.
+
 ## 1.0.27
 
 - **Abre sempre em Favoritos** — ao abrir a app ou ao voltar a ela, mesmo que o Android a tenha fechado em segundo plano. Voltar de um canal continua a manter Favoritos ou Todos os canais, conforme onde estavas.

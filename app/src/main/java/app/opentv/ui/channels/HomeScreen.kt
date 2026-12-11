@@ -303,7 +303,7 @@ fun HomeScreen(
     val favouriteChannels by remember { graph.catalogRepository.observeFavouriteChannels() }
         .collectAsState(initial = null)
     val hasFavourites = !favouriteChannels.isNullOrEmpty()
-    val wantFavourites by viewModel.openOnFavourites.collectAsState()
+    val wantFavourites by OpenOnFavourites.request.collectAsState()
     // TV Livre: only the first time this screen opens. Coming back from a channel must keep the
     // tab the person was on (Favoritos or Todos) — selectSource() resets it to Todos.
     LaunchedEffect(Unit) {
@@ -313,27 +313,12 @@ fun HomeScreen(
             viewModel.search("")
         }
     }
-    // TV Livre: every time the app comes back to the front, it opens on the favourites again.
-    // The activity's lifecycle (not this screen's), so coming back from the player keeps the tab.
-    val homeLifecycle = (context.findActivity() as? androidx.lifecycle.LifecycleOwner
-        ?: androidx.compose.ui.platform.LocalLifecycleOwner.current).lifecycle
-    val latestFavourites by androidx.compose.runtime.rememberUpdatedState(favouriteChannels)
-    androidx.compose.runtime.DisposableEffect(homeLifecycle) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) {
-                viewModel.openOnFavourites.value = true
-                if (!latestFavourites.isNullOrEmpty()) viewModel.selectFavourites()
-            }
-        }
-        homeLifecycle.addObserver(observer)
-        onDispose { homeLifecycle.removeObserver(observer) }
-    }
     // TV Livre: opening the app (or bringing it back to the front) always lands on Favoritos —
     // also when Android had closed it in the background — but coming back from a channel doesn't.
     LaunchedEffect(favouriteChannels, wantFavourites) {
         val list = favouriteChannels ?: return@LaunchedEffect
         if (wantFavourites) {
-            viewModel.openOnFavourites.value = false
+            OpenOnFavourites.request.value = false
             if (list.isNotEmpty()) viewModel.selectFavourites()
         } else if (list.isEmpty() && favouritesOnly) {
             viewModel.selectCategory(null)
@@ -1024,3 +1009,12 @@ private fun EmptyState(onAddSource: () -> Unit) {
 private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
 
 private fun formatTime(utcMillis: Long): String = timeFormat.format(Date(utcMillis))
+
+/**
+ * TV Livre: set by MainActivity.onStart — only when the app itself comes to the front. (A lifecycle
+ * observer added by this screen replays ON_START every time the screen comes back from a channel,
+ * which is what kept throwing "Todos os canais" back to Favoritos.)
+ */
+object OpenOnFavourites {
+    val request = kotlinx.coroutines.flow.MutableStateFlow(true)
+}
