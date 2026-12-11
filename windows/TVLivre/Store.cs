@@ -114,6 +114,20 @@ public static class Store
         return string.Join(' ', sb.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(t => !drop.Contains(t)));
     }
 
+    /// <summary>«PT| Sport TV 1 Full HD» e «PT: SPORT TV 1 LOW» dão ambos «sporttv1» (como no Android).</summary>
+    public static string BaseChannelName(string raw)
+    {
+        var name = raw.ToLowerInvariant();
+        var cut = name.IndexOfAny(['|', ':']);
+        if (cut is >= 1 and <= 4) name = name[(cut + 1)..];
+        var quality = new HashSet<string>
+        {
+            "hd", "fhd", "uhd", "4k", "hq", "lq", "low", "sd", "hevc", "h265", "h264", "full", "backup", "raw", "50fps", "60fps",
+        };
+        return string.Concat(System.Text.RegularExpressions.Regex.Split(name, @"[^\p{L}\p{N}]+")
+            .Where(t => t.Length > 0 && !quality.Contains(t)));
+    }
+
     /// <summary>Texto para pesquisa: sem acentos e em minúsculas.</summary>
     public static string Fold(string text)
     {

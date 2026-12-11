@@ -211,6 +211,16 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Setas para mudar de canal, à direita (como na TVStar e na app Android). -->
+                <StackPanel x:Name="ZapButtons" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,20,80">
+                    <Button Style="{StaticResource FlatButton}" Background="#99101828" Width="58" Height="58" Click="ZapUp_Click" ToolTip="Canal anterior (↑)">
+                        <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE70E;" FontSize="22" />
+                    </Button>
+                    <Button Style="{StaticResource FlatButton}" Background="#99101828" Width="58" Height="58" Margin="0,12,0,0" Click="ZapDown_Click" ToolTip="Canal seguinte (↓)">
+                        <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE70D;" FontSize="22" />
+                    </Button>
+                </StackPanel>
+
                 <!-- Painel «Para trás». -->
                 <Border x:Name="CatchupPanel" HorizontalAlignment="Right" Width="430" Background="#F2101828" Visibility="Collapsed">
                     <DockPanel>

@@ -41,6 +41,19 @@ public partial class MainWindow : Window
     private Task _playChain = Task.CompletedTask;
     private int _retries;
 
+    // Encravamentos: um canal em direto que fica «a carregar» ou parado religa sozinho.
+    private const int BaseCaching = 1500;
+    private static readonly TimeSpan StallLimit = TimeSpan.FromSeconds(12);
+    private static readonly TimeSpan FrozenLimit = TimeSpan.FromSeconds(15);
+    private const int MaxStallRestarts = 3;
+    private bool _watching;
+    private DateTime? _loadingSince;
+    private DateTime _lastProgress = DateTime.Now;
+    private long _lastTime = -1;
+    private int _stallRestarts;
+    private DateTime _lastStall = DateTime.MinValue;
+    private int _caching = BaseCaching;
+
     private bool _fullscreen;
     private bool _listHidden;
     private WindowState _prevState;
@@ -148,7 +161,18 @@ public partial class MainWindow : Window
         StatusText.Text = "A atualizar a lista de canais…";
         try
         {
-            var list = await Xtream.LiveStreamsAsync(_account);
+            List<Channel> list;
+            try
+            {
+                list = await Xtream.LiveStreamsAsync(_account);
+            }
+            catch (TlsException)
+            {
+                // Endereço com https num servidor que só fala http: corrige e guarda.
+                _account = await Xtream.AuthenticateAsync(_account);
+                Store.SaveAccount(_account);
+                list = await Xtream.LiveStreamsAsync(_account);
+            }
             if (list.Count == 0)
             {
                 StatusText.Text = "O servidor não devolveu canais.";
@@ -174,6 +198,7 @@ public partial class MainWindow : Window
     private void ShowCatalog(List<Channel> channels)
     {
         _all = channels.Select(c => new ChannelItem(c)).ToList();
+        LinkArchivedCopies();
         ResolveFavorites();
 
         if (_current != null)
@@ -186,6 +211,33 @@ public partial class MainWindow : Window
             }
         }
         RefreshView();
+    }
+
+    /// <summary>
+    /// «Para trás» em todas as cópias de um canal: o fornecedor costuma gravar só uma (ex.: Sport TV 1
+    /// HD); as outras (LOW, HQ, Full HD…) vão buscar a gravação a essa — pelo id do guia, senão pelo
+    /// nome sem as palavras de qualidade. Igual à app Android.
+    /// </summary>
+    private void LinkArchivedCopies()
+    {
+        var archived = _all.Where(i => i.Channel.HasArchive).ToList();
+        var byGuide = archived.Where(i => !string.IsNullOrWhiteSpace(i.Channel.EpgChannelId))
+            .GroupBy(i => i.Channel.EpgChannelId!)
+            .ToDictionary(g => g.Key, g => g.First().Channel);
+        var byBase = archived.Select(i => (key: Store.BaseChannelName(i.Name), i.Channel))
+            .Where(x => x.key.Length > 0)
+            .GroupBy(x => x.key)
+            .ToDictionary(g => g.Key, g => g.First().Channel);
+
+        foreach (var item in _all)
+        {
+            if (item.Channel.HasArchive) { item.ArchiveSource = item.Channel; continue; }
+            if (archived.Count == 0) continue;
+            var guide = item.Channel.EpgChannelId;
+            if (!string.IsNullOrWhiteSpace(guide) && byGuide.TryGetValue(guide, out var byId)) { item.ArchiveSource = byId; continue; }
+            var key = Store.BaseChannelName(item.Name);
+            if (key.Length > 0 && byBase.TryGetValue(key, out var byName)) item.ArchiveSource = byName;
+        }
     }
 
     /// <summary>
@@ -206,7 +258,8 @@ public partial class MainWindow : Window
                 item.IsFavorite = true;
                 if (item.Name != fav.Name) { fav.Name = item.Name; changed = true; }
             }
-            else if (byName.TryGetValue(Store.NormalizeName(fav.Name), out var replacement) && !replacement.IsFavorite)
+            else if (!string.IsNullOrWhiteSpace(fav.Name) &&
+                     byName.TryGetValue(Store.NormalizeName(fav.Name), out var replacement) && !replacement.IsFavorite)
             {
                 replacement.IsFavorite = true;
                 fav.StreamId = replacement.Channel.StreamId;
@@ -331,6 +384,9 @@ public partial class MainWindow : Window
         _inCatchup = false;
         _catchupProgramme = null;
         _retries = 0;
+        _stallRestarts = 0;
+        _caching = BaseCaching;
+        _watching = true;
         _state.LastStreamId = item.Channel.StreamId;
         Store.SaveState(_state);
 
@@ -349,12 +405,14 @@ public partial class MainWindow : Window
 
     private void PlayCatchup(Programme p)
     {
-        if (_current == null) return;
+        var source = _current?.ArchiveSource;
+        if (_current == null || source == null) return;
         _inCatchup = true;
         _catchupProgramme = p;
         _retries = 0;
+        _watching = false;
         CatchupPanel.Visibility = Visibility.Collapsed;
-        StartMedia(Xtream.CatchupUrl(_account, _current.Channel.StreamId, p));
+        StartMedia(Xtream.CatchupUrl(_account, source.StreamId, p));
         UpdateBanner();
         ShowControls();
     }
@@ -371,6 +429,11 @@ public partial class MainWindow : Window
 
         var version = Interlocked.Increment(ref _playVersion);
         ShowCenter("A carregar…");
+        _loadingSince = DateTime.Now;
+        _lastProgress = DateTime.Now;
+        _lastTime = -1;
+        // Depois de um encravamento junta mais vídeo de reserva antes de começar (como no Android).
+        var caching = _inCatchup ? Math.Max(_caching, 3000) : _caching;
         _playChain = _playChain.ContinueWith(_ =>
         {
             if (Volatile.Read(ref _playVersion) != version) return;
@@ -378,7 +441,7 @@ public partial class MainWindow : Window
             {
                 using var media = new Vlc.Media(vlc, new Uri(url),
                     ":http-user-agent=" + Xtream.UserAgent,
-                    ":network-caching=1500",
+                    ":network-caching=" + caching,
                     ":http-reconnect");
                 mp.Play(media);
             }
@@ -393,6 +456,8 @@ public partial class MainWindow : Window
     {
         ShowCenter(null);
         _retries = 0;
+        _loadingSince = null;
+        _lastProgress = DateTime.Now;
         if (_mp == null) return;
         _mp.Volume = _state.Volume;
         _mp.Mute = _state.Muted;
@@ -402,6 +467,12 @@ public partial class MainWindow : Window
 
     private void OnBuffering(float cache)
     {
+        if (cache < 100f) _loadingSince ??= DateTime.Now;
+        else
+        {
+            _loadingSince = null;
+            _lastProgress = DateTime.Now;
+        }
         if (cache < 100f && CenterMessage.Visibility != Visibility.Visible) ShowCenter("A carregar…");
         else if (cache >= 100f && CenterMessage.Text == "A carregar…") ShowCenter(null);
     }
@@ -434,6 +505,7 @@ public partial class MainWindow : Window
         if (item == null) return;
         if (_retries >= 5)
         {
+            _watching = false;
             ShowCenter("Este canal não está a responder.\nExperimenta outro canal.");
             return;
         }
@@ -443,6 +515,50 @@ public partial class MainWindow : Window
         await Task.Delay(TimeSpan.FromSeconds(2));
         if (version != _playVersion || _current != item || _inCatchup) return;
         StartMedia(Xtream.LiveUrl(_account, item.Channel.StreamId));
+        ShowCenter("Sem sinal… a tentar outra vez");
+    }
+
+    /// <summary>
+    /// Chamado a cada segundo: se o canal em direto está «a carregar» há mais de 12 s, ou a imagem
+    /// não anda há 15 s, volta a ligar sozinho (até 3 vezes seguidas), com mais reserva de cada vez.
+    /// </summary>
+    private void WatchForStall()
+    {
+        if (!_watching || _inCatchup || _current == null || _mp == null) return;
+        var now = DateTime.Now;
+
+        var time = _mp.Time;
+        if (time != _lastTime)
+        {
+            _lastTime = time;
+            _lastProgress = now;
+        }
+
+        var state = _mp.State;
+        var loadingTooLong = _loadingSince is { } since && now - since > StallLimit;
+        var frozen = state == Vlc.VLCState.Playing && now - _lastProgress > FrozenLimit;
+        if (!loadingTooLong && !frozen)
+        {
+            // Um minuto a dar bem: as tentativas voltam ao início.
+            if (_stallRestarts > 0 && _loadingSince == null && now - _lastStall > TimeSpan.FromMinutes(1)) _stallRestarts = 0;
+            return;
+        }
+
+        _lastStall = now;
+        _stallRestarts++;
+        if (_stallRestarts > MaxStallRestarts)
+        {
+            _watching = false;
+            _loadingSince = null;
+            var mp = _mp;
+            Task.Run(() => { try { mp.Stop(); } catch { } });
+            ShowCenter("A emissão não está a chegar.\nCarrega no canal outra vez ou escolhe outro.");
+            ShowControls();
+            return;
+        }
+        _caching = Math.Min(6000, _caching + 1500);
+        StartMedia(Xtream.LiveUrl(_account, _current.Channel.StreamId));
+        ShowCenter("A emissão parou… a ligar outra vez");
     }
 
     private void Zap(int direction)
@@ -520,6 +636,8 @@ public partial class MainWindow : Window
     {
         ClockText.Text = DateTime.Now.ToString("HH:mm");
 
+        WatchForStall();
+
         if (!_inCatchup)
         {
             ShowEpg();
@@ -552,19 +670,22 @@ public partial class MainWindow : Window
     private async void OpenCatchup()
     {
         var channel = _current;
-        if (channel == null || !channel.HasArchive) return;
+        var source = channel?.ArchiveSource;
+        if (channel == null || source == null) return;
 
         CatchupPanel.Visibility = Visibility.Visible;
-        CatchupChannelText.Text = channel.Name;
+        CatchupChannelText.Text = source.StreamId == channel.Channel.StreamId
+            ? channel.Name
+            : $"{channel.Name} · gravado em {source.Name}";
         CatchupList.ItemsSource = null;
         CatchupEmpty.Text = "A carregar…";
         CatchupEmpty.Visibility = Visibility.Visible;
 
-        var listing = await Xtream.ListingsAsync(_account, channel.Channel.StreamId);
+        var listing = await Xtream.ListingsAsync(_account, source.StreamId);
         if (_current != channel || CatchupPanel.Visibility != Visibility.Visible) return;
 
         var now = DateTimeOffset.Now;
-        var oldest = now.AddDays(-(Math.Max(1, channel.Channel.ArchiveDays) + 1));
+        var oldest = now.AddDays(-(Math.Max(1, source.ArchiveDays) + 1));
         var past = listing.Where(p => p.End <= now && p.Start >= oldest).ToList();
         // Confia na marca de arquivo de cada programa quando o painel a dá; alguns nunca a dão.
         if (past.Any(p => p.HasArchive)) past = past.Where(p => p.HasArchive).ToList();
@@ -855,9 +976,14 @@ public partial class MainWindow : Window
         ShowEpg();
     }
 
+    private void ZapUp_Click(object sender, RoutedEventArgs e) => Zap(-1);
+
+    private void ZapDown_Click(object sender, RoutedEventArgs e) => Zap(1);
+
     private void ShowControls()
     {
         Banner.Visibility = Visibility.Visible;
+        ZapButtons.Visibility = Visibility.Visible;
         Overlay.Cursor = null;
         _hideTimer.Stop();
         _hideTimer.Start();
@@ -865,7 +991,7 @@ public partial class MainWindow : Window
 
     private void HideControls()
     {
-        if (CatchupPanel.Visibility == Visibility.Visible || Banner.IsMouseOver || _seeking)
+        if (CatchupPanel.Visibility == Visibility.Visible || Banner.IsMouseOver || ZapButtons.IsMouseOver || _seeking)
         {
             _hideTimer.Stop();
             _hideTimer.Start();
@@ -873,6 +999,7 @@ public partial class MainWindow : Window
         }
         _hideTimer.Stop();
         Banner.Visibility = Visibility.Collapsed;
+        ZapButtons.Visibility = Visibility.Collapsed;
         if (_fullscreen) Overlay.Cursor = Cursors.None;
     }
 
@@ -899,6 +1026,12 @@ public partial class MainWindow : Window
     private void Menu_Click(object sender, RoutedEventArgs e)
     {
         var menu = new ContextMenu { PlacementTarget = MenuButton, Placement = PlacementMode.Bottom };
+        var receive = new MenuItem { Header = "Receber a conta e os favoritos do telemóvel (código QR)…" };
+        receive.Click += (_, _) => ReceiveFromPhone();
+        menu.Items.Add(receive);
+        var send = new MenuItem { Header = "Enviar a conta e os favoritos para o telemóvel (código QR)…" };
+        send.Click += (_, _) => SendToPhone();
+        menu.Items.Add(send);
         var change = new MenuItem { Header = "Mudar de conta (colar outro link M3U)…" };
         change.Click += (_, _) => ChangeAccount();
         menu.Items.Add(change);
@@ -915,11 +1048,50 @@ public partial class MainWindow : Window
     {
         var setup = new SetupWindow { Owner = this };
         if (setup.ShowDialog() != true || setup.Result == null) return;
-        _account = setup.Result;
-        if (_current != null) _current.IsPlaying = false;
-        _current = null;
-        _state.LastStreamId = null;
+        await UseAccountAsync(setup.Result, Store.LoadState().Picture, newAccount: true);
+    }
+
+    private async void ReceiveFromPhone()
+    {
+        var pair = new PairWindow(PairMode.Receive) { Owner = this };
+        if (pair.ShowDialog() != true || pair.Result == null) return;
+        var same = SameAccount(pair.Result, _account);
+        await UseAccountAsync(pair.Result, pair.ReceivedPicture ?? _state.Picture, newAccount: !same);
+        ShowToast("Conta e favoritos do telemóvel recebidos");
+    }
+
+    private void SendToPhone()
+    {
+        var pair = new PairWindow(PairMode.Export,
+            () => Transfer.ExportJson(_account, _favorites.Select(f => f.StreamId), _state.Picture)) { Owner = this };
+        pair.ShowDialog();
+    }
+
+    /// <summary>Passa a usar a conta (e os favoritos e a imagem guardados com ela) e recarrega os canais.</summary>
+    private async Task UseAccountAsync(Account account, PictureMode picture, bool newAccount)
+    {
+        _account = account;
+        _favorites.Clear();
+        _favorites.AddRange(Store.LoadFavorites());
+        _state.Picture = picture;
+        PictureLabel.Text = " " + PictureModes.Label(picture);
+        ApplyPicture();
+        if (newAccount)
+        {
+            if (_current != null) _current.IsPlaying = false;
+            _current = null;
+            _state.LastStreamId = null;
+        }
+        Store.SaveState(_state);
+        if (_favorites.Count > 0) FavTab.IsChecked = true;
         await RefreshChannelsAsync();
+    }
+
+    private static bool SameAccount(Account a, Account b)
+    {
+        static string HostPort(string server) =>
+            Uri.TryCreate(server, UriKind.Absolute, out var u) ? $"{u.Host.ToLowerInvariant()}:{u.Port}" : server.Trim().TrimEnd('/');
+        return HostPort(a.Server) == HostPort(b.Server) && a.Username == b.Username;
     }
 
     private static string VersionText()

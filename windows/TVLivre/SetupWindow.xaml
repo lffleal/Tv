@@ -24,5 +24,15 @@
                        Text="O link só é pedido esta vez. A palavra-passe fica guardada cifrada neste computador." />
             <Button x:Name="EnterButton" DockPanel.Dock="Right" Content="Entrar" Style="{StaticResource AccentButton}" Click="Enter_Click" IsDefault="True" />
         </DockPanel>
+
+        <Border Margin="0,22,0,0" BorderBrush="#2A3A5E" BorderThickness="0,1,0,0" Padding="0,16,0,0">
+            <DockPanel LastChildFill="False">
+                <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource SubText}"
+                           TextWrapping="Wrap" MaxWidth="300"
+                           Text="Já tens a TV Livre no telemóvel? Passa de lá a conta e os favoritos." />
+                <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Background="#2A3A5E" Click="Phone_Click"
+                        Content="Receber do telemóvel (QR)" />
+            </DockPanel>
+        </Border>
     </StackPanel>
 </Window>

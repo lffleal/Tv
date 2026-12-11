@@ -52,7 +52,12 @@ public sealed class ChannelItem(Channel channel) : Notifier
     public string Name => Channel.Name;
     public string NumberText => Channel.Number.ToString();
     public string? LogoUrl => Channel.LogoUrl;
-    public bool HasArchive => Channel.HasArchive;
+    /// <summary>
+    /// O canal onde está a gravação do «para trás»: o próprio, ou outra cópia gravada dele
+    /// (o fornecedor costuma gravar só a «HD», não a «LOW» nem a «Full HD»).
+    /// </summary>
+    public Channel? ArchiveSource { get; set; }
+    public bool HasArchive => ArchiveSource != null;
     public string SearchKey { get; } = Store.Fold(channel.Name);
 
     private bool _favorite;

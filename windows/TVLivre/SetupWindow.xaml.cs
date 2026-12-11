@@ -64,6 +64,16 @@ public partial class SetupWindow : Window
         }
     }
 
+    private void Phone_Click(object sender, RoutedEventArgs e)
+    {
+        var pair = new PairWindow(PairMode.Receive) { Owner = this };
+        if (pair.ShowDialog() == true && pair.Result != null)
+        {
+            Result = pair.Result;
+            DialogResult = true;
+        }
+    }
+
     private void ShowError(string message)
     {
         ErrorText.Text = message;

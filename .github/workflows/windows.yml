@@ -80,6 +80,21 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+      - name: Notas da versão
+        if: steps.ver.outputs.publish == 'true'
+        shell: bash
+        run: |
+          VERSION="${{ steps.ver.outputs.version }}"
+          {
+            echo "**TV Livre para Windows ${VERSION}**"
+            echo
+            awk -v v="## ${VERSION}" '{sub(/\r$/,"")} $0==v{f=1;next} /^## /{f=0} f' windows/CHANGELOG.md
+            echo
+            echo "**Instalar:** descarrega o **TVLivre-Setup.exe** (não pede administrador). Se o Windows mostrar «O Windows protegeu o PC», carrega em «Mais informações» → «Executar mesmo assim»."
+            echo "Sem instalar: **TVLivre-Windows-portatil.zip** — descompacta e abre o TVLivre.exe."
+          } > release-notes-windows.md
+          cat release-notes-windows.md
+
       - name: Publicar release
         if: steps.ver.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
@@ -90,10 +105,4 @@ jobs:
           prerelease: true
           make_latest: false
           files: dist/*
-          body: |
-            **TV Livre para Windows ${{ steps.ver.outputs.version }}**
-
-            - **TVLivre-Setup.exe** — instalador (não pede administrador). Se o Windows mostrar «O Windows protegeu o PC», carrega em «Mais informações» → «Executar mesmo assim».
-            - **TVLivre-Windows-portatil.zip** — a mesma app sem instalar: descompacta e abre o TVLivre.exe.
-
-            Compilado pelo GitHub Actions a partir deste commit.
+          body_path: release-notes-windows.md

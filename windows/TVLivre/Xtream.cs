@@ -21,6 +21,7 @@ public sealed class Channel
     public string? LogoUrl { get; set; }
     public bool HasArchive { get; set; }
     public int ArchiveDays { get; set; }
+    public string? EpgChannelId { get; set; }
 }
 
 public sealed record Programme(
@@ -69,7 +70,10 @@ public static class XtreamLink
     }
 }
 
-public sealed class XtreamException(string message) : Exception(message);
+public class XtreamException(string message) : Exception(message);
+
+/// <summary>O endereço é https mas o servidor só fala http.</summary>
+public sealed class TlsException() : XtreamException("O servidor não aceita ligações seguras (https).");
 
 /// <summary>
 /// Cliente da "player API" Xtream. Tal como na app Android, lê o JSON com cuidado: cada painel
@@ -92,8 +96,23 @@ public static class Xtream
         return client;
     }
 
-    /// <summary>Confirma a conta e escolhe o formato de vídeo (MPEG-TS se o painel deixar).</summary>
+    /// <summary>
+    /// Confirma a conta e escolhe o formato de vídeo (MPEG-TS se o painel deixar). Se o link vier
+    /// com https e o servidor só aceitar http, troca sozinho para http (como a app Android).
+    /// </summary>
     public static async Task<Account> AuthenticateAsync(Account account)
+    {
+        try
+        {
+            return await AuthenticateOnceAsync(account);
+        }
+        catch (TlsException)
+        {
+            return await AuthenticateOnceAsync(account with { Server = "http://" + account.Server["https://".Length..] });
+        }
+    }
+
+    private static async Task<Account> AuthenticateOnceAsync(Account account)
     {
         using var doc = await GetJsonAsync(account, null);
         if (doc.RootElement.ValueKind != JsonValueKind.Object ||
@@ -135,6 +154,7 @@ public static class Xtream
                 Number = Int(obj, "num") ?? index,
                 LogoUrl = Str(obj, "stream_icon") is { } logo && logo.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? logo : null,
                 HasArchive = Int(obj, "tv_archive") == 1,
+                EpgChannelId = Str(obj, "epg_channel_id"),
                 ArchiveDays = Int(obj, "tv_archive_duration") ?? 0,
             });
         }
@@ -197,6 +217,12 @@ public static class Xtream
         catch (TaskCanceledException)
         {
             throw new XtreamException("O servidor demorou demasiado a responder.");
+        }
+        catch (HttpRequestException e) when (a.Server.StartsWith("https://", StringComparison.OrdinalIgnoreCase) &&
+                                             (e.HttpRequestError == HttpRequestError.SecureConnectionError ||
+                                              e.InnerException is System.Security.Authentication.AuthenticationException))
+        {
+            throw new TlsException();
         }
         catch (HttpRequestException e)
         {
