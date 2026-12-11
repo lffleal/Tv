@@ -217,6 +217,10 @@ class ChannelsViewModel(app: Application) : AndroidViewModel(app) {
     /** null = All. Exposed so the sidebar can highlight the active entry. */
     val selectedCategory = MutableStateFlow<String?>(null)
     val favouritesOnly = MutableStateFlow(false)
+    /** TV Livre: the next time the list is ready, show the favourites (app opened / back to the front). */
+    val openOnFavourites = MutableStateFlow(true)
+    /** TV Livre: source/search filters are cleared once per opening, not on every return from a channel. */
+    var filtersReset = false
     /** Provider filter for the live guide. null = every source. Only surfaced when there's >1 source. */
     val selectedSource = MutableStateFlow<Long?>(null)
     private val query = MutableStateFlow("")

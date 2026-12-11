@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.27
+
+- **Abre sempre em Favoritos** — ao abrir a app ou ao voltar a ela, mesmo que o Android a tenha fechado em segundo plano. Voltar de um canal continua a manter Favoritos ou Todos os canais, conforme onde estavas.
+
 ## 1.0.26
 
 - **Voltar atrás mantém o separador** — se estavas em Favoritos, voltas a Favoritos; se estavas em Todos os canais, voltas a Todos os canais (antes saltava sempre para Todos), com a seleção no canal que estava a dar.

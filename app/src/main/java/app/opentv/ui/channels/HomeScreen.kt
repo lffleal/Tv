@@ -303,13 +303,12 @@ fun HomeScreen(
     val favouriteChannels by remember { graph.catalogRepository.observeFavouriteChannels() }
         .collectAsState(initial = null)
     val hasFavourites = !favouriteChannels.isNullOrEmpty()
-    var openedOnFavourites by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val wantFavourites by viewModel.openOnFavourites.collectAsState()
     // TV Livre: only the first time this screen opens. Coming back from a channel must keep the
     // tab the person was on (Favoritos or Todos) — selectSource() resets it to Todos.
-    var filtersReset by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!filtersReset) {
-            filtersReset = true
+        if (!viewModel.filtersReset) {
+            viewModel.filtersReset = true
             viewModel.selectSource(null)
             viewModel.search("")
         }
@@ -321,17 +320,20 @@ fun HomeScreen(
     val latestFavourites by androidx.compose.runtime.rememberUpdatedState(favouriteChannels)
     androidx.compose.runtime.DisposableEffect(homeLifecycle) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_START && !latestFavourites.isNullOrEmpty()) {
-                viewModel.selectFavourites()
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) {
+                viewModel.openOnFavourites.value = true
+                if (!latestFavourites.isNullOrEmpty()) viewModel.selectFavourites()
             }
         }
         homeLifecycle.addObserver(observer)
         onDispose { homeLifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(favouriteChannels) {
+    // TV Livre: opening the app (or bringing it back to the front) always lands on Favoritos —
+    // also when Android had closed it in the background — but coming back from a channel doesn't.
+    LaunchedEffect(favouriteChannels, wantFavourites) {
         val list = favouriteChannels ?: return@LaunchedEffect
-        if (!openedOnFavourites) {
-            openedOnFavourites = true
+        if (wantFavourites) {
+            viewModel.openOnFavourites.value = false
             if (list.isNotEmpty()) viewModel.selectFavourites()
         } else if (list.isEmpty() && favouritesOnly) {
             viewModel.selectCategory(null)
