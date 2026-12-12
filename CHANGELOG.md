@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.29
+
+- **Futebol mais fluido na box da TV** — a box passa a enviar a imagem a 50 Hz (o ritmo dos canais portugueses) em vez de 60 Hz, o que acaba com as pequenas "travadelas" constantes quando a câmara acompanha a bola. Na primeira vez a TV pode ficar preta 1–2 segundos enquanto muda. Com Estatísticas ligadas, a linha amarela mostra os Hz.
+
 ## 1.0.28
 
 - **Corrigido: voltar de um canal em "Todos os canais" já não salta para Favoritos.** Só abre em Favoritos quando a própria app é aberta ou volta para a frente.

@@ -283,6 +283,8 @@ fun PlayerScreen(
             override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
                 videoWidthPx = videoSize.width
                 videoHeightPx = videoSize.height
+                // TV Livre: smooth football on TV boxes — output 50 Hz for 25/50 fps channels.
+                context.findActivity()?.let { RefreshRate.match(it, controller.player.videoFormat) }
             }
         }
         controller.player.addListener(sizeListener)
@@ -834,7 +836,7 @@ fun PlayerScreen(
         val stats = liveStats
         if (statsOverlay && !inPip && screenDiag.isNotEmpty()) {
             Text(
-                screenDiag,
+                screenDiag + (RefreshRate.lastInfo.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""),
                 color = Color.Yellow,
                 style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.align(Alignment.TopCenter).background(Color.Black.copy(alpha = 0.7f)).padding(6.dp),
