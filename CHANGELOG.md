@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.30
+
+- **Cores normais na Sport TV HD** — alguns canais trazem etiquetas de cor que a box levava à letra (relvado azulado, bancadas roxas). A app deixa de as passar ao descodificador, como fazem as outras apps de IPTV.
+- Com Estatísticas ligadas, a linha amarela mostra também o descodificador e as etiquetas de cor do canal.
+
 ## 1.0.29
 
 - **Futebol mais fluido na box da TV** — a box passa a enviar a imagem a 50 Hz (o ritmo dos canais portugueses) em vez de 60 Hz, o que acaba com as pequenas "travadelas" constantes quando a câmara acompanha a bola. Na primeira vez a TV pode ficar preta 1–2 segundos enquanto muda. Com Estatísticas ligadas, a linha amarela mostra os Hz.

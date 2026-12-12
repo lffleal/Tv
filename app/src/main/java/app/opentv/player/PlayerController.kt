@@ -197,9 +197,7 @@ class PlayerController(
     val player: ExoPlayer = ExoPlayer.Builder(context)
         // TV Livre: if the box's preferred decoder fails on a Full HD stream, try the next one
         // instead of giving up.
-        .setRenderersFactory(
-            androidx.media3.exoplayer.DefaultRenderersFactory(context).setEnableDecoderFallback(true),
-        )
+        .setRenderersFactory(PlainColourRenderersFactory(context))
         .setSeekBackIncrementMs(SEEK_INCREMENT_MILLIS)
         .setSeekForwardIncrementMs(SEEK_INCREMENT_MILLIS)
         .setMediaSourceFactory(

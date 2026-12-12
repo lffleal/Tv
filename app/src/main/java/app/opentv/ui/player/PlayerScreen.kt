@@ -836,7 +836,8 @@ fun PlayerScreen(
         val stats = liveStats
         if (statsOverlay && !inPip && screenDiag.isNotEmpty()) {
             Text(
-                screenDiag + (RefreshRate.lastInfo.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""),
+                screenDiag + (RefreshRate.lastInfo.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: "") +
+                    (app.opentv.player.VideoDiag.line().takeIf { it.isNotEmpty() }?.let { "\n$it" } ?: ""),
                 color = Color.Yellow,
                 style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.align(Alignment.TopCenter).background(Color.Black.copy(alpha = 0.7f)).padding(6.dp),
